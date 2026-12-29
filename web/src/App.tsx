@@ -1,0 +1,245 @@
+import React, { useCallback, useEffect, useRef, useState } from "react";
+import { ControlPane, type LogEntry } from "./components/ControlPane";
+import { ViewportPane } from "./components/ViewportPane";
+import { WaterfallPane } from "./components/WaterfallPane";
+import type {
+  BodyEventPayload,
+  FsmState,
+  FsmTransitionPayload,
+  LatencySpan,
+  MessageEnvelope,
+  RepairInjectionPayload,
+  ReplayBundle,
+  RobotStateSnapshot,
+} from "./types/protocol";
+
+const INITIAL_ROBOT: RobotStateSnapshot = {
+  fsm_phase: "IDLE",
+  chunk_index: 0,
+  chunk_total: 0,
+  gripper_holding: false,
+  ee_pos_xyz: [0.25, 0.0, 0.35],
+  contact_force_n: 0,
+  speed_scale: 1.0,
+};
+
+function fmtTime(): string {
+  return new Date().toTimeString().slice(0, 8);
+}
+
+export const App: React.FC = () => {
+  const [mode, setMode] = useState<"live" | "replay">("replay");
+  const [wsConnected, setWsConnected] = useState(false);
+  const [fsmState, setFsmState] = useState<FsmState>("IDLE");
+  const [commandEpoch, setCommandEpoch] = useState(0);
+  const [robotState, setRobotState] = useState<RobotStateSnapshot>(INITIAL_ROBOT);
+  const [interruptBadge, setInterruptBadge] = useState("L0 · IDLE");
+  const [subtitle, setSubtitle] = useState("");
+  const [logs, setLogs] = useState<LogEntry[]>([]);
+  const [spans, setSpans] = useState<LatencySpan[]>([]);
+  const [lastRepair, setLastRepair] = useState<RepairInjectionPayload | null>(null);
+  const [replayPlaying, setReplayPlaying] = useState(false);
+
+  const wsRef = useRef<WebSocket | null>(null);
+  const timersRef = useRef<number[]>([]);
+
+  const pushLog = useCallback((tag: string, level: LogEntry["level"], text: string) => {
+    setLogs((prev) => [
+      { id: `${Date.now()}_${Math.random()}`, ts: fmtTime(), tag, level, text },
+      ...prev.slice(0, 49),
+    ]);
+  }, []);
+
+  const handleEnvelope = useCallback(
+    (env: MessageEnvelope) => {
+      setCommandEpoch(env.command_epoch);
+      if (env.type === "BODY_EVENT") {
+        const p = env.payload as unknown as BodyEventPayload;
+        setRobotState(p.robot_state);
+        const level = p.priority === "P0" ? "p0" : p.priority === "P1" ? "p1" : "p2";
+        if (p.priority === "P0") {
+          setInterruptBadge(`P0 · Self-Barge-in (${p.code})`);
+        }
+        pushLog(`${p.priority}:${p.code}`, level, p.human_readable || p.code);
+      } else if (env.type === "FSM_TRANSITION") {
+        const p = env.payload as unknown as FsmTransitionPayload;
+        setFsmState(p.to_state);
+        pushLog("FSM", "fsm", `${p.from_state} -> ${p.to_state} (${p.reason})`);
+      } else if (env.type === "REPAIR_INJECTION") {
+        const p = env.payload as unknown as RepairInjectionPayload;
+        setLastRepair(p);
+        setInterruptBadge(`P0 · Self-Barge-in (${p.trigger_code})`);
+        setSubtitle(`🤖 [安抚修复] ${p.default_prompt_hint}`);
+        pushLog("REPAIR", "p0", `TTS 已截断: "${p.tts_abort.spoken_so_far}" -> 切换 ${p.tts_emotion_override.style}`);
+      } else if (env.type === "CONTROL_COMMAND") {
+        const action = String(env.payload.action ?? "");
+        const lvl = String(env.payload.interrupt_level ?? "");
+        if (lvl) setInterruptBadge(`${lvl} · ${action}`);
+        pushLog(`CMD:${action}`, "cmd", JSON.stringify(env.payload.task ?? env.payload.modulation ?? env.payload.fault_inject ?? action));
+      }
+    },
+    [pushLog]
+  );
+
+  // Live WebSocket connection
+  useEffect(() => {
+    if (mode !== "live") {
+      wsRef.current?.close();
+      wsRef.current = null;
+      setWsConnected(false);
+      return;
+    }
+    const proto = window.location.protocol === "https:" ? "wss:" : "ws:";
+    const url = `${proto}//${window.location.host}/ws/console`;
+    const ws = new WebSocket(url);
+    wsRef.current = ws;
+
+    ws.onopen = () => {
+      setWsConnected(true);
+      pushLog("WS", "p1", "已连接 ei-core /ws/console");
+    };
+    ws.onclose = () => setWsConnected(false);
+    ws.onmessage = (ev) => {
+      try {
+        const env = JSON.parse(ev.data) as MessageEnvelope;
+        handleEnvelope(env);
+      } catch {
+        // ignore malformed frames
+      }
+    };
+    return () => ws.close();
+  }, [mode, handleEnvelope, pushLog]);
+
+  const sendControl = (payload: Record<string, unknown>) => {
+    if (!wsRef.current || wsRef.current.readyState !== WebSocket.OPEN) return;
+    const t0 = performance.now();
+    const env = {
+      protocol_version: "0.1.0",
+      msg_id: crypto.randomUUID(),
+      seq: 0,
+      command_epoch: commandEpoch,
+      sender: "console_ui",
+      type: "CONTROL_COMMAND",
+      ts_mono_ms: t0,
+      ts_wall_ms: Date.now(),
+      payload,
+    };
+    wsRef.current.send(JSON.stringify(env));
+    setSpans((prev) => [
+      { id: env.msg_id, span_name: `console->core (${String(payload.action)})`, duration_ms: 8.5, category: "middleware" },
+      ...prev.slice(0, 11),
+    ]);
+  };
+
+  const playStaticReplay = async () => {
+    timersRef.current.forEach((id) => window.clearTimeout(id));
+    timersRef.current = [];
+    setLogs([]);
+    setSpans([]);
+    setLastRepair(null);
+    setRobotState(INITIAL_ROBOT);
+    setFsmState("IDLE");
+    setReplayPlaying(true);
+
+    const resp = await fetch("/replays/hero_b_slip_repair.json");
+    const bundle = (await resp.json()) as ReplayBundle;
+    pushLog("REPLAY", "p1", `开始零算力回放：${bundle.manifest.title}`);
+
+    let maxOffset = 0;
+    for (const item of bundle.events) {
+      maxOffset = Math.max(maxOffset, item.offset_ms);
+      const id = window.setTimeout(() => {
+        handleEnvelope(item.envelope);
+        if (item.subtitle) setSubtitle(item.subtitle);
+        if (item.interrupt_badge) setInterruptBadge(item.interrupt_badge);
+        if (item.latency_span) {
+          setSpans((prev) => [item.latency_span!, ...prev.slice(0, 11)]);
+        }
+      }, item.offset_ms);
+      timersRef.current.push(id);
+    }
+    const endId = window.setTimeout(() => setReplayPlaying(false), maxOffset + 300);
+    timersRef.current.push(endId);
+  };
+
+  return (
+    <div className="app">
+      <header className="topbar">
+        <div>
+          <h1>ei-voice Console</h1>
+          <span className="sub">Full-Duplex Embodied Interaction Middleware (Apache-2.0)</span>
+        </div>
+        <div className="mode-controls">
+          <button className={mode === "replay" ? "active" : ""} onClick={() => setMode("replay")}>
+            零算力 Replay 模式
+          </button>
+          <button className={mode === "live" ? "active" : ""} onClick={() => setMode("live")}>
+            Live WS 模式 {mode === "live" ? (wsConnected ? "●" : "○") : ""}
+          </button>
+          {mode === "replay" && (
+            <button className="ok" disabled={replayPlaying} onClick={playStaticReplay}>
+              {replayPlaying ? "回放中…" : "▶ 播放 Hero-B 滑脱自打断回放"}
+            </button>
+          )}
+        </div>
+      </header>
+
+      <main className="grid-3">
+        <ViewportPane
+          robotState={robotState}
+          fsmState={fsmState}
+          interruptBadge={interruptBadge}
+          subtitle={subtitle}
+          isLive={mode === "live"}
+        />
+        <ControlPane
+          fsmState={fsmState}
+          commandEpoch={commandEpoch}
+          robotState={robotState}
+          logs={logs}
+          disabled={mode !== "live" || !wsConnected}
+          onStartTask={(target, instruction) => {
+            setSubtitle(`🧑 "${instruction}"`);
+            sendControl({
+              action: fsmState === "IDLE" || fsmState === "REPAIRING" ? "TASK_START" : "TASK_PREEMPT",
+              interrupt_level: "L2",
+              source_path: "CONSOLE_UI",
+              task: { task_id: `task_${target}_${Date.now()}`, skill: "pick_and_place", instruction, target_hint: target },
+            });
+          }}
+          onModulateSpeed={(speed) =>
+            sendControl({
+              action: "TASK_MODULATE",
+              interrupt_level: "L1",
+              source_path: "CONSOLE_UI",
+              modulation: { speed_scale: speed, compliance: speed < 0.8 ? "SOFT" : "NORMAL" },
+            })
+          }
+          onEstop={() =>
+            sendControl({
+              action: "ESTOP",
+              interrupt_level: "L3",
+              source_path: "CONSOLE_UI",
+              reason: "Console L3 ESTOP",
+            })
+          }
+          onResume={() =>
+            sendControl({
+              action: "RESUME",
+              source_path: "CONSOLE_UI",
+              reason: "Console RESUME",
+            })
+          }
+          onFaultInject={(faultCode) =>
+            sendControl({
+              action: "FAULT_INJECT",
+              source_path: "CONSOLE_UI",
+              fault_inject: { fault_code: faultCode },
+            })
+          }
+        />
+        <WaterfallPane spans={spans} lastRepair={lastRepair} />
+      </main>
+    </div>
+  );
+};

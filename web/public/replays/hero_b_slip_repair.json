@@ -1,0 +1,189 @@
+{
+  "manifest": {
+    "session_id": "hero_b_slip_repair",
+    "title": "Hero-B: P0 模拟滑脱自打断与温柔安抚修复",
+    "scenario": "Hero-B",
+    "body_backend": "sim-mock",
+    "llm_provider": "qwen",
+    "llm_model": "qwen-max"
+  },
+  "events": [
+    {
+      "offset_ms": 200,
+      "subtitle": "🧑 \"帮我拿一下红色水杯\"",
+      "interrupt_badge": "L2 · TASK_START",
+      "latency_span": { "id": "s1", "span_name": "duplex_step (ASR)", "duration_ms": 18.4, "category": "voice" },
+      "envelope": {
+        "protocol_version": "0.1.0",
+        "msg_id": "rep-1",
+        "seq": 1,
+        "command_epoch": 1,
+        "sender": "ei_core",
+        "type": "FSM_TRANSITION",
+        "ts_mono_ms": 200,
+        "ts_wall_ms": 1798526600000,
+        "payload": { "from_state": "IDLE", "to_state": "PLANNING", "reason": "Start task red_cup" }
+      }
+    },
+    {
+      "offset_ms": 800,
+      "subtitle": "🤖 \"好的，我这就去帮您拿红色水杯。\"",
+      "latency_span": { "id": "s2", "span_name": "LLM TTFT -> TTS 首包", "duration_ms": 162.0, "category": "llm" },
+      "envelope": {
+        "protocol_version": "0.1.0",
+        "msg_id": "rep-2",
+        "seq": 2,
+        "command_epoch": 1,
+        "sender": "ei_core",
+        "type": "FSM_TRANSITION",
+        "ts_mono_ms": 800,
+        "ts_wall_ms": 1798526600600,
+        "payload": { "from_state": "PLANNING", "to_state": "EXECUTING", "reason": "First Action Chunk active" }
+      }
+    },
+    {
+      "offset_ms": 1400,
+      "envelope": {
+        "protocol_version": "0.1.0",
+        "msg_id": "rep-3",
+        "seq": 3,
+        "command_epoch": 1,
+        "sender": "sim-mock",
+        "type": "BODY_EVENT",
+        "ts_mono_ms": 1400,
+        "ts_wall_ms": 1798526601200,
+        "payload": {
+          "event_id": "evt_reach",
+          "priority": "P2",
+          "code": "PROGRESS_SNAPSHOT",
+          "recoverable": true,
+          "injected": false,
+          "human_readable": "执行中：REACHING (10/32)",
+          "metrics": { "sim_step": 10, "detect_latency_ms": 5.0 },
+          "robot_state": {
+            "fsm_phase": "REACHING",
+            "chunk_index": 10,
+            "chunk_total": 32,
+            "gripper_holding": false,
+            "ee_pos_xyz": [0.38, -0.11, 0.22],
+            "contact_force_n": 0.0,
+            "speed_scale": 1.0
+          }
+        }
+      }
+    },
+    {
+      "offset_ms": 2200,
+      "subtitle": "🤖 \"好的，我现在把红色水杯稳稳——\"（播报中…）",
+      "latency_span": { "id": "s3", "span_name": "sim-mock grasp", "duration_ms": 48.0, "category": "body" },
+      "envelope": {
+        "protocol_version": "0.1.0",
+        "msg_id": "rep-4",
+        "seq": 4,
+        "command_epoch": 1,
+        "sender": "sim-mock",
+        "type": "BODY_EVENT",
+        "ts_mono_ms": 2200,
+        "ts_wall_ms": 1798526602000,
+        "payload": {
+          "event_id": "evt_grasp",
+          "priority": "P1",
+          "code": "GRASP_SUCCESS",
+          "recoverable": true,
+          "injected": false,
+          "human_readable": "已稳妥抓取红色水杯，开始抬升。",
+          "metrics": { "sim_step": 16, "detect_latency_ms": 11.2 },
+          "robot_state": {
+            "fsm_phase": "LIFTING",
+            "chunk_index": 16,
+            "chunk_total": 32,
+            "gripper_holding": true,
+            "ee_pos_xyz": [0.42, -0.14, 0.21],
+            "contact_force_n": 2.4,
+            "speed_scale": 1.0
+          }
+        }
+      }
+    },
+    {
+      "offset_ms": 3100,
+      "interrupt_badge": "P0 · Self-Barge-in (OBJECT_SLIP)",
+      "latency_span": { "id": "s4", "span_name": "P0 detect -> TTS cancel", "duration_ms": 22.6, "category": "middleware" },
+      "envelope": {
+        "protocol_version": "0.1.0",
+        "msg_id": "rep-5",
+        "seq": 5,
+        "command_epoch": 1,
+        "sender": "sim-mock",
+        "type": "BODY_EVENT",
+        "ts_mono_ms": 3100,
+        "ts_wall_ms": 1798526602900,
+        "payload": {
+          "event_id": "evt_slip_01",
+          "priority": "P0",
+          "code": "OBJECT_SLIP",
+          "recoverable": true,
+          "injected": true,
+          "human_readable": "红色水杯在抬起过程中从夹爪滑脱，机械臂已安全悬停。",
+          "metrics": { "sim_step": 20, "detect_latency_ms": 14.2 },
+          "robot_state": {
+            "fsm_phase": "HOVER_AFTER_SLIP",
+            "chunk_index": 20,
+            "chunk_total": 32,
+            "gripper_holding": false,
+            "ee_pos_xyz": [0.42, -0.14, 0.25],
+            "contact_force_n": 0.4,
+            "speed_scale": 1.0
+          }
+        }
+      }
+    },
+    {
+      "offset_ms": 3200,
+      "envelope": {
+        "protocol_version": "0.1.0",
+        "msg_id": "rep-6",
+        "seq": 6,
+        "command_epoch": 1,
+        "sender": "ei_core",
+        "type": "FSM_TRANSITION",
+        "ts_mono_ms": 3200,
+        "ts_wall_ms": 1798526603000,
+        "payload": { "from_state": "EXECUTING", "to_state": "REPAIRING", "reason": "P0 OBJECT_SLIP hover & wait confirm" }
+      }
+    },
+    {
+      "offset_ms": 3350,
+      "latency_span": { "id": "s5", "span_name": "REPAIR_INJECTION -> 安抚回复", "duration_ms": 185.0, "category": "llm" },
+      "envelope": {
+        "protocol_version": "0.1.0",
+        "msg_id": "rep-7",
+        "seq": 7,
+        "command_epoch": 1,
+        "sender": "ei_core",
+        "type": "REPAIR_INJECTION",
+        "ts_mono_ms": 3350,
+        "ts_wall_ms": 1798526603150,
+        "payload": {
+          "trigger_event_id": "evt_slip_01",
+          "trigger_code": "OBJECT_SLIP",
+          "recoverable": true,
+          "recovery_action_taken": "HOVER_WAIT_CONFIRM",
+          "tts_abort": {
+            "planned_text": "好的，我现在把红色水杯稳稳地递给您。",
+            "spoken_so_far": "好的，我现在把红色水杯稳稳——",
+            "unspoken_text": "地递给您。",
+            "spoken_watermark_ms": 1180,
+            "watermark_source": "CLIENT_PLAYER_EXACT"
+          },
+          "tts_emotion_override": {
+            "style": "gentle_reassuring",
+            "speech_rate": 0.92,
+            "urgency": "immediate"
+          },
+          "default_prompt_hint": "哎呀不好意思，水杯刚才滑了一下，我已经把机械臂安全停稳了，马上重新稳妥帮您拿好，可以吗？"
+        }
+      }
+    }
+  ]
+}
