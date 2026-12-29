@@ -1,0 +1,1303 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "ei-voice Protocol Bundle",
+  "protocol_version": "0.1.0",
+  "definitions": {
+    "MessageEnvelope": {
+      "$defs": {
+        "EnvelopeMeta": {
+          "additionalProperties": true,
+          "properties": {
+            "llm_provider": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Llm Provider"
+            },
+            "llm_model": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Llm Model"
+            }
+          },
+          "title": "EnvelopeMeta",
+          "type": "object"
+        },
+        "MessageType": {
+          "enum": [
+            "CAPABILITIES_SYNC",
+            "CONTROL_COMMAND",
+            "BODY_EVENT",
+            "REPAIR_INJECTION",
+            "FSM_TRANSITION",
+            "LATENCY_SPAN",
+            "HEARTBEAT"
+          ],
+          "title": "MessageType",
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "properties": {
+        "protocol_version": {
+          "default": "0.1.0",
+          "title": "Protocol Version",
+          "type": "string"
+        },
+        "msg_id": {
+          "title": "Msg Id",
+          "type": "string"
+        },
+        "seq": {
+          "default": 0,
+          "minimum": 0,
+          "title": "Seq",
+          "type": "integer"
+        },
+        "command_epoch": {
+          "default": 0,
+          "minimum": 0,
+          "title": "Command Epoch",
+          "type": "integer"
+        },
+        "turn_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Turn Id"
+        },
+        "sender": {
+          "minLength": 1,
+          "title": "Sender",
+          "type": "string"
+        },
+        "type": {
+          "$ref": "#/$defs/MessageType"
+        },
+        "ts_mono_ms": {
+          "minimum": 0.0,
+          "title": "Ts Mono Ms",
+          "type": "number"
+        },
+        "ts_wall_ms": {
+          "minimum": 0,
+          "title": "Ts Wall Ms",
+          "type": "integer"
+        },
+        "meta": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/EnvelopeMeta"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "payload": {
+          "additionalProperties": true,
+          "title": "Payload",
+          "type": "object"
+        }
+      },
+      "required": [
+        "sender",
+        "type",
+        "payload"
+      ],
+      "title": "MessageEnvelope",
+      "type": "object"
+    },
+    "CapabilitiesSyncPayload": {
+      "$defs": {
+        "SupportedFeatures": {
+          "additionalProperties": false,
+          "properties": {
+            "emotion_modulation": {
+              "default": true,
+              "title": "Emotion Modulation",
+              "type": "boolean"
+            },
+            "fault_injection": {
+              "default": true,
+              "title": "Fault Injection",
+              "type": "boolean"
+            },
+            "exact_tts_watermark": {
+              "default": false,
+              "title": "Exact Tts Watermark",
+              "type": "boolean"
+            }
+          },
+          "title": "SupportedFeatures",
+          "type": "object"
+        },
+        "ToolDefinition": {
+          "additionalProperties": false,
+          "description": "OpenAI Function Calling / MCP compatible tool schema.",
+          "properties": {
+            "name": {
+              "minLength": 1,
+              "title": "Name",
+              "type": "string"
+            },
+            "description": {
+              "minLength": 1,
+              "title": "Description",
+              "type": "string"
+            },
+            "parameters": {
+              "additionalProperties": true,
+              "title": "Parameters",
+              "type": "object"
+            }
+          },
+          "required": [
+            "name",
+            "description"
+          ],
+          "title": "ToolDefinition",
+          "type": "object"
+        }
+      },
+      "additionalProperties": false,
+      "properties": {
+        "body_backend": {
+          "description": "e.g. sim-mock, sim-libero-primitive, sim-libero-smolvla",
+          "minLength": 1,
+          "title": "Body Backend",
+          "type": "string"
+        },
+        "supported_features": {
+          "$ref": "#/$defs/SupportedFeatures"
+        },
+        "scene_objects": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Scene Objects",
+          "type": "array"
+        },
+        "tools": {
+          "items": {
+            "$ref": "#/$defs/ToolDefinition"
+          },
+          "title": "Tools",
+          "type": "array"
+        }
+      },
+      "required": [
+        "body_backend"
+      ],
+      "title": "CapabilitiesSyncPayload",
+      "type": "object"
+    },
+    "ControlCommandPayload": {
+      "$defs": {
+        "AffectSignal": {
+          "additionalProperties": false,
+          "properties": {
+            "label": {
+              "default": "neutral",
+              "minLength": 1,
+              "title": "Label",
+              "type": "string"
+            },
+            "confidence": {
+              "default": 1.0,
+              "maximum": 1.0,
+              "minimum": 0.0,
+              "title": "Confidence",
+              "type": "number"
+            },
+            "arousal": {
+              "anyOf": [
+                {
+                  "maximum": 1.0,
+                  "minimum": -1.0,
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Arousal"
+            },
+            "valence": {
+              "anyOf": [
+                {
+                  "maximum": 1.0,
+                  "minimum": -1.0,
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Valence"
+            }
+          },
+          "title": "AffectSignal",
+          "type": "object"
+        },
+        "BodyEventCode": {
+          "enum": [
+            "OBJECT_SLIP",
+            "COLLISION_DETECTED",
+            "GRASP_MISS",
+            "SAFETY_LIMIT",
+            "GRASP_SUCCESS",
+            "RETRACT_DONE",
+            "TASK_COMPLETED",
+            "TARGET_OCCLUDED",
+            "PROGRESS_SNAPSHOT"
+          ],
+          "title": "BodyEventCode",
+          "type": "string"
+        },
+        "ComplianceLevel": {
+          "enum": [
+            "SOFT",
+            "NORMAL",
+            "FIRM"
+          ],
+          "title": "ComplianceLevel",
+          "type": "string"
+        },
+        "ControlAction": {
+          "enum": [
+            "TASK_START",
+            "TASK_MODULATE",
+            "TASK_PREEMPT",
+            "ESTOP",
+            "RESUME",
+            "FAULT_INJECT"
+          ],
+          "title": "ControlAction",
+          "type": "string"
+        },
+        "FaultInjectSpec": {
+          "additionalProperties": false,
+          "properties": {
+            "fault_code": {
+              "$ref": "#/$defs/BodyEventCode"
+            },
+            "detail": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Detail"
+            }
+          },
+          "required": [
+            "fault_code"
+          ],
+          "title": "FaultInjectSpec",
+          "type": "object"
+        },
+        "InterruptLevel": {
+          "enum": [
+            "L0",
+            "L1",
+            "L2",
+            "L3"
+          ],
+          "title": "InterruptLevel",
+          "type": "string"
+        },
+        "MotionModulation": {
+          "additionalProperties": false,
+          "properties": {
+            "speed_scale": {
+              "default": 1.0,
+              "maximum": 1.5,
+              "minimum": 0.2,
+              "title": "Speed Scale",
+              "type": "number"
+            },
+            "compliance": {
+              "$ref": "#/$defs/ComplianceLevel",
+              "default": "NORMAL"
+            },
+            "pause_before_contact_ms": {
+              "default": 0,
+              "maximum": 5000,
+              "minimum": 0,
+              "title": "Pause Before Contact Ms",
+              "type": "integer"
+            },
+            "delta_hint": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Delta Hint"
+            },
+            "source_affect": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/AffectSignal"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null
+            }
+          },
+          "title": "MotionModulation",
+          "type": "object"
+        },
+        "PreemptPolicy": {
+          "additionalProperties": false,
+          "properties": {
+            "truncate_mode": {
+              "$ref": "#/$defs/TruncateMode",
+              "default": "SMOOTH_DECEL"
+            },
+            "retract_mode": {
+              "$ref": "#/$defs/RetractMode",
+              "default": "AUTO_SAFE"
+            },
+            "retract_height_m": {
+              "default": 0.15,
+              "maximum": 0.5,
+              "minimum": 0.0,
+              "title": "Retract Height M",
+              "type": "number"
+            }
+          },
+          "title": "PreemptPolicy",
+          "type": "object"
+        },
+        "RetractMode": {
+          "enum": [
+            "AUTO_SAFE",
+            "HOLD_AND_LIFT",
+            "RELEASE_FIRST",
+            "RETRACT_TO_HOME"
+          ],
+          "title": "RetractMode",
+          "type": "string"
+        },
+        "SourcePath": {
+          "enum": [
+            "FAST_PATH",
+            "SEMANTIC_LLM",
+            "CONSOLE_UI"
+          ],
+          "title": "SourcePath",
+          "type": "string"
+        },
+        "TaskSpec": {
+          "additionalProperties": false,
+          "properties": {
+            "task_id": {
+              "minLength": 1,
+              "title": "Task Id",
+              "type": "string"
+            },
+            "skill": {
+              "description": "e.g. pick_and_place, hand_over, put_down",
+              "minLength": 1,
+              "title": "Skill",
+              "type": "string"
+            },
+            "instruction": {
+              "minLength": 1,
+              "title": "Instruction",
+              "type": "string"
+            },
+            "target_hint": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Target Hint"
+            }
+          },
+          "required": [
+            "task_id",
+            "skill",
+            "instruction"
+          ],
+          "title": "TaskSpec",
+          "type": "object"
+        },
+        "TruncateMode": {
+          "enum": [
+            "SMOOTH_DECEL",
+            "IMMEDIATE"
+          ],
+          "title": "TruncateMode",
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "properties": {
+        "action": {
+          "$ref": "#/$defs/ControlAction"
+        },
+        "interrupt_level": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/InterruptLevel"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "source_path": {
+          "$ref": "#/$defs/SourcePath",
+          "default": "SEMANTIC_LLM"
+        },
+        "task": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/TaskSpec"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "preempt_policy": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/PreemptPolicy"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "modulation": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/MotionModulation"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "fault_inject": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/FaultInjectSpec"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "reason": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Reason"
+        }
+      },
+      "required": [
+        "action"
+      ],
+      "title": "ControlCommandPayload",
+      "type": "object"
+    },
+    "BodyEventPayload": {
+      "$defs": {
+        "BodyEventCode": {
+          "enum": [
+            "OBJECT_SLIP",
+            "COLLISION_DETECTED",
+            "GRASP_MISS",
+            "SAFETY_LIMIT",
+            "GRASP_SUCCESS",
+            "RETRACT_DONE",
+            "TASK_COMPLETED",
+            "TARGET_OCCLUDED",
+            "PROGRESS_SNAPSHOT"
+          ],
+          "title": "BodyEventCode",
+          "type": "string"
+        },
+        "BodyEventMetrics": {
+          "additionalProperties": false,
+          "properties": {
+            "sim_step": {
+              "default": 0,
+              "minimum": 0,
+              "title": "Sim Step",
+              "type": "integer"
+            },
+            "detect_latency_ms": {
+              "default": 0.0,
+              "minimum": 0.0,
+              "title": "Detect Latency Ms",
+              "type": "number"
+            }
+          },
+          "title": "BodyEventMetrics",
+          "type": "object"
+        },
+        "EventPriority": {
+          "enum": [
+            "P0",
+            "P1",
+            "P2"
+          ],
+          "title": "EventPriority",
+          "type": "string"
+        },
+        "RobotStateSnapshot": {
+          "additionalProperties": false,
+          "properties": {
+            "fsm_phase": {
+              "description": "Underlying controller phase e.g. REACHING, GRASPING, LIFTING",
+              "minLength": 1,
+              "title": "Fsm Phase",
+              "type": "string"
+            },
+            "chunk_index": {
+              "default": 0,
+              "minimum": 0,
+              "title": "Chunk Index",
+              "type": "integer"
+            },
+            "chunk_total": {
+              "default": 0,
+              "minimum": 0,
+              "title": "Chunk Total",
+              "type": "integer"
+            },
+            "gripper_holding": {
+              "default": false,
+              "title": "Gripper Holding",
+              "type": "boolean"
+            },
+            "ee_pos_xyz": {
+              "default": [
+                0.0,
+                0.0,
+                0.0
+              ],
+              "maxItems": 3,
+              "minItems": 3,
+              "prefixItems": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "number"
+                }
+              ],
+              "title": "Ee Pos Xyz",
+              "type": "array"
+            },
+            "contact_force_n": {
+              "default": 0.0,
+              "minimum": 0.0,
+              "title": "Contact Force N",
+              "type": "number"
+            },
+            "speed_scale": {
+              "default": 1.0,
+              "maximum": 1.5,
+              "minimum": 0.2,
+              "title": "Speed Scale",
+              "type": "number"
+            }
+          },
+          "required": [
+            "fsm_phase"
+          ],
+          "title": "RobotStateSnapshot",
+          "type": "object"
+        }
+      },
+      "additionalProperties": false,
+      "properties": {
+        "event_id": {
+          "minLength": 1,
+          "title": "Event Id",
+          "type": "string"
+        },
+        "priority": {
+          "$ref": "#/$defs/EventPriority"
+        },
+        "code": {
+          "$ref": "#/$defs/BodyEventCode"
+        },
+        "task_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Task Id"
+        },
+        "recoverable": {
+          "default": true,
+          "title": "Recoverable",
+          "type": "boolean"
+        },
+        "injected": {
+          "default": false,
+          "title": "Injected",
+          "type": "boolean"
+        },
+        "robot_state": {
+          "$ref": "#/$defs/RobotStateSnapshot"
+        },
+        "human_readable": {
+          "default": "",
+          "title": "Human Readable",
+          "type": "string"
+        },
+        "metrics": {
+          "$ref": "#/$defs/BodyEventMetrics"
+        }
+      },
+      "required": [
+        "event_id",
+        "priority",
+        "code",
+        "robot_state"
+      ],
+      "title": "BodyEventPayload",
+      "type": "object"
+    },
+    "RepairInjectionPayload": {
+      "$defs": {
+        "BodyEventCode": {
+          "enum": [
+            "OBJECT_SLIP",
+            "COLLISION_DETECTED",
+            "GRASP_MISS",
+            "SAFETY_LIMIT",
+            "GRASP_SUCCESS",
+            "RETRACT_DONE",
+            "TASK_COMPLETED",
+            "TARGET_OCCLUDED",
+            "PROGRESS_SNAPSHOT"
+          ],
+          "title": "BodyEventCode",
+          "type": "string"
+        },
+        "RecoveryAction": {
+          "enum": [
+            "ESTOP_LOCK",
+            "HOVER_WAIT_CONFIRM",
+            "AUTO_RETRY_ONCE"
+          ],
+          "title": "RecoveryAction",
+          "type": "string"
+        },
+        "TtsAbortInfo": {
+          "additionalProperties": false,
+          "properties": {
+            "planned_text": {
+              "title": "Planned Text",
+              "type": "string"
+            },
+            "spoken_so_far": {
+              "title": "Spoken So Far",
+              "type": "string"
+            },
+            "unspoken_text": {
+              "default": "",
+              "title": "Unspoken Text",
+              "type": "string"
+            },
+            "spoken_watermark_ms": {
+              "default": 0,
+              "minimum": 0,
+              "title": "Spoken Watermark Ms",
+              "type": "integer"
+            },
+            "watermark_source": {
+              "$ref": "#/$defs/WatermarkSource",
+              "default": "SERVER_TOKEN_ESTIMATE"
+            }
+          },
+          "required": [
+            "planned_text",
+            "spoken_so_far"
+          ],
+          "title": "TtsAbortInfo",
+          "type": "object"
+        },
+        "TtsEmotionOverride": {
+          "additionalProperties": false,
+          "properties": {
+            "style": {
+              "default": "gentle_reassuring",
+              "minLength": 1,
+              "title": "Style",
+              "type": "string"
+            },
+            "speech_rate": {
+              "default": 0.92,
+              "maximum": 1.5,
+              "minimum": 0.5,
+              "title": "Speech Rate",
+              "type": "number"
+            },
+            "urgency": {
+              "default": "immediate",
+              "minLength": 1,
+              "title": "Urgency",
+              "type": "string"
+            }
+          },
+          "title": "TtsEmotionOverride",
+          "type": "object"
+        },
+        "WatermarkSource": {
+          "enum": [
+            "CLIENT_PLAYER_EXACT",
+            "SERVER_TOKEN_ESTIMATE"
+          ],
+          "title": "WatermarkSource",
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "description": "Model-agnostic structured repair facts sent to the Voice Brain on P0 Self-Barge-in.",
+      "properties": {
+        "trigger_event_id": {
+          "minLength": 1,
+          "title": "Trigger Event Id",
+          "type": "string"
+        },
+        "trigger_code": {
+          "$ref": "#/$defs/BodyEventCode"
+        },
+        "recoverable": {
+          "title": "Recoverable",
+          "type": "boolean"
+        },
+        "recovery_action_taken": {
+          "$ref": "#/$defs/RecoveryAction"
+        },
+        "tts_abort": {
+          "$ref": "#/$defs/TtsAbortInfo"
+        },
+        "tts_emotion_override": {
+          "$ref": "#/$defs/TtsEmotionOverride"
+        },
+        "default_prompt_hint": {
+          "default": "",
+          "title": "Default Prompt Hint",
+          "type": "string"
+        }
+      },
+      "required": [
+        "trigger_event_id",
+        "trigger_code",
+        "recoverable",
+        "recovery_action_taken",
+        "tts_abort"
+      ],
+      "title": "RepairInjectionPayload",
+      "type": "object"
+    },
+    "FsmTransitionPayload": {
+      "$defs": {
+        "FsmState": {
+          "enum": [
+            "IDLE",
+            "PLANNING",
+            "EXECUTING",
+            "RETRACTING",
+            "PAUSED",
+            "REPAIRING",
+            "ESTOP"
+          ],
+          "title": "FsmState",
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "properties": {
+        "from_state": {
+          "$ref": "#/$defs/FsmState"
+        },
+        "to_state": {
+          "$ref": "#/$defs/FsmState"
+        },
+        "reason": {
+          "default": "",
+          "title": "Reason",
+          "type": "string"
+        },
+        "trigger_msg_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Trigger Msg Id"
+        }
+      },
+      "required": [
+        "from_state",
+        "to_state"
+      ],
+      "title": "FsmTransitionPayload",
+      "type": "object"
+    },
+    "LatencySpanPayload": {
+      "additionalProperties": false,
+      "properties": {
+        "span_name": {
+          "description": "e.g. asr_to_step, llm_ttft, dispatch_to_body, tts_first_chunk",
+          "minLength": 1,
+          "title": "Span Name",
+          "type": "string"
+        },
+        "duration_ms": {
+          "minimum": 0.0,
+          "title": "Duration Ms",
+          "type": "number"
+        },
+        "start_mono_ms": {
+          "minimum": 0.0,
+          "title": "Start Mono Ms",
+          "type": "number"
+        },
+        "end_mono_ms": {
+          "minimum": 0.0,
+          "title": "End Mono Ms",
+          "type": "number"
+        },
+        "turn_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Turn Id"
+        }
+      },
+      "required": [
+        "span_name",
+        "duration_ms",
+        "start_mono_ms",
+        "end_mono_ms"
+      ],
+      "title": "LatencySpanPayload",
+      "type": "object"
+    },
+    "ReplayManifest": {
+      "additionalProperties": false,
+      "properties": {
+        "session_id": {
+          "minLength": 1,
+          "title": "Session Id",
+          "type": "string"
+        },
+        "title": {
+          "default": "",
+          "title": "Title",
+          "type": "string"
+        },
+        "scenario": {
+          "default": "",
+          "title": "Scenario",
+          "type": "string"
+        },
+        "body_backend": {
+          "default": "sim-mock",
+          "title": "Body Backend",
+          "type": "string"
+        },
+        "llm_provider": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Llm Provider"
+        },
+        "llm_model": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Llm Model"
+        },
+        "created_at_iso": {
+          "default": "",
+          "title": "Created At Iso",
+          "type": "string"
+        },
+        "duration_ms": {
+          "default": 0.0,
+          "minimum": 0.0,
+          "title": "Duration Ms",
+          "type": "number"
+        },
+        "events_file": {
+          "default": "events.jsonl",
+          "title": "Events File",
+          "type": "string"
+        },
+        "video_file": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Video File"
+        },
+        "audio_file": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Audio File"
+        }
+      },
+      "required": [
+        "session_id"
+      ],
+      "title": "ReplayManifest",
+      "type": "object"
+    },
+    "DuplexaStepPayload": {
+      "$defs": {
+        "DuplexaEmotion": {
+          "additionalProperties": true,
+          "properties": {
+            "label": {
+              "default": "neutral",
+              "title": "Label",
+              "type": "string"
+            },
+            "scores": {
+              "additionalProperties": {
+                "type": "number"
+              },
+              "title": "Scores",
+              "type": "object"
+            }
+          },
+          "title": "DuplexaEmotion",
+          "type": "object"
+        }
+      },
+      "additionalProperties": true,
+      "description": "Schema mirroring JEPA-Duplexa-Preview `step()` / `duplex_step` WS event.\n\nUses extra=\"allow\" for forward-compatibility with v2.0 / x2-infer fields\n(e.g., played_audio_ms, cos_ai_tts, speaker tracking).",
+      "properties": {
+        "text_delta": {
+          "default": "",
+          "title": "Text Delta",
+          "type": "string"
+        },
+        "asr_partial": {
+          "default": "",
+          "title": "Asr Partial",
+          "type": "string"
+        },
+        "action": {
+          "default": "hold",
+          "enum": [
+            "reply",
+            "hold",
+            "barge_in",
+            "ignore"
+          ],
+          "title": "Action",
+          "type": "string"
+        },
+        "scores": {
+          "additionalProperties": true,
+          "title": "Scores",
+          "type": "object"
+        },
+        "emotion": {
+          "$ref": "#/$defs/DuplexaEmotion"
+        },
+        "paralinguistic": {
+          "additionalProperties": true,
+          "title": "Paralinguistic",
+          "type": "object"
+        },
+        "speaker_profile": {
+          "additionalProperties": true,
+          "title": "Speaker Profile",
+          "type": "object"
+        },
+        "latency_ms": {
+          "default": 0.0,
+          "minimum": 0.0,
+          "title": "Latency Ms",
+          "type": "number"
+        },
+        "pb": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Pb"
+        }
+      },
+      "title": "DuplexaStepPayload",
+      "type": "object"
+    },
+    "ExternalInterruptFrame": {
+      "$defs": {
+        "BodyEventCode": {
+          "enum": [
+            "OBJECT_SLIP",
+            "COLLISION_DETECTED",
+            "GRASP_MISS",
+            "SAFETY_LIMIT",
+            "GRASP_SUCCESS",
+            "RETRACT_DONE",
+            "TASK_COMPLETED",
+            "TARGET_OCCLUDED",
+            "PROGRESS_SNAPSHOT"
+          ],
+          "title": "BodyEventCode",
+          "type": "string"
+        },
+        "RecoveryAction": {
+          "enum": [
+            "ESTOP_LOCK",
+            "HOVER_WAIT_CONFIRM",
+            "AUTO_RETRY_ONCE"
+          ],
+          "title": "RecoveryAction",
+          "type": "string"
+        },
+        "RepairInjectionPayload": {
+          "additionalProperties": false,
+          "description": "Model-agnostic structured repair facts sent to the Voice Brain on P0 Self-Barge-in.",
+          "properties": {
+            "trigger_event_id": {
+              "minLength": 1,
+              "title": "Trigger Event Id",
+              "type": "string"
+            },
+            "trigger_code": {
+              "$ref": "#/$defs/BodyEventCode"
+            },
+            "recoverable": {
+              "title": "Recoverable",
+              "type": "boolean"
+            },
+            "recovery_action_taken": {
+              "$ref": "#/$defs/RecoveryAction"
+            },
+            "tts_abort": {
+              "$ref": "#/$defs/TtsAbortInfo"
+            },
+            "tts_emotion_override": {
+              "$ref": "#/$defs/TtsEmotionOverride"
+            },
+            "default_prompt_hint": {
+              "default": "",
+              "title": "Default Prompt Hint",
+              "type": "string"
+            }
+          },
+          "required": [
+            "trigger_event_id",
+            "trigger_code",
+            "recoverable",
+            "recovery_action_taken",
+            "tts_abort"
+          ],
+          "title": "RepairInjectionPayload",
+          "type": "object"
+        },
+        "TtsAbortInfo": {
+          "additionalProperties": false,
+          "properties": {
+            "planned_text": {
+              "title": "Planned Text",
+              "type": "string"
+            },
+            "spoken_so_far": {
+              "title": "Spoken So Far",
+              "type": "string"
+            },
+            "unspoken_text": {
+              "default": "",
+              "title": "Unspoken Text",
+              "type": "string"
+            },
+            "spoken_watermark_ms": {
+              "default": 0,
+              "minimum": 0,
+              "title": "Spoken Watermark Ms",
+              "type": "integer"
+            },
+            "watermark_source": {
+              "$ref": "#/$defs/WatermarkSource",
+              "default": "SERVER_TOKEN_ESTIMATE"
+            }
+          },
+          "required": [
+            "planned_text",
+            "spoken_so_far"
+          ],
+          "title": "TtsAbortInfo",
+          "type": "object"
+        },
+        "TtsEmotionOverride": {
+          "additionalProperties": false,
+          "properties": {
+            "style": {
+              "default": "gentle_reassuring",
+              "minLength": 1,
+              "title": "Style",
+              "type": "string"
+            },
+            "speech_rate": {
+              "default": 0.92,
+              "maximum": 1.5,
+              "minimum": 0.5,
+              "title": "Speech Rate",
+              "type": "number"
+            },
+            "urgency": {
+              "default": "immediate",
+              "minLength": 1,
+              "title": "Urgency",
+              "type": "string"
+            }
+          },
+          "title": "TtsEmotionOverride",
+          "type": "object"
+        },
+        "WatermarkSource": {
+          "enum": [
+            "CLIENT_PLAYER_EXACT",
+            "SERVER_TOKEN_ESTIMATE"
+          ],
+          "title": "WatermarkSource",
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "description": "Proposed upstream control frame for JEPA-Duplexa-Preview /ws/duplex.",
+      "properties": {
+        "type": {
+          "const": "external_interrupt",
+          "default": "external_interrupt",
+          "title": "Type",
+          "type": "string"
+        },
+        "reason": {
+          "default": "BODY_EVENT",
+          "title": "Reason",
+          "type": "string"
+        },
+        "spoken_so_far": {
+          "default": "",
+          "title": "Spoken So Far",
+          "type": "string"
+        },
+        "repair_injection": {
+          "$ref": "#/$defs/RepairInjectionPayload"
+        }
+      },
+      "required": [
+        "repair_injection"
+      ],
+      "title": "ExternalInterruptFrame",
+      "type": "object"
+    }
+  }
+}
