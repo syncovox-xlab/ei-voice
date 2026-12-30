@@ -7,6 +7,9 @@ interface Props {
   interruptBadge: string;
   subtitle: string;
   isLive: boolean;
+  liveFrameUrl: string | null;
+  replayVideoUrl: string | null;
+  replayPlaying: boolean;
 }
 
 const SCENE_OBJECTS: Array<{ id: string; label: string; color: string; xyz: [number, number, number] }> = [
@@ -21,10 +24,32 @@ export const ViewportPane: React.FC<Props> = ({
   interruptBadge,
   subtitle,
   isLive,
+  liveFrameUrl,
+  replayVideoUrl,
+  replayPlaying,
 }) => {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const videoRef = useRef<HTMLVideoElement | null>(null);
 
+  const showLiveVideo = isLive && Boolean(liveFrameUrl);
+  const showReplayVideo = !isLive && Boolean(replayVideoUrl);
+  const showCanvas = !showLiveVideo && !showReplayVideo;
+
+  // Sync Replay MP4 playback with replayPlaying flag
   useEffect(() => {
+    const vid = videoRef.current;
+    if (!vid || !showReplayVideo) return;
+    if (replayPlaying) {
+      vid.currentTime = 0;
+      vid.play().catch(() => {});
+    } else {
+      vid.pause();
+    }
+  }, [replayPlaying, showReplayVideo]);
+
+  // Draw 2D kinematic fallback Canvas when no 3D video stream / MP4 is active
+  useEffect(() => {
+    if (!showCanvas) return;
     const canvas = canvasRef.current;
     if (!canvas) return;
     const ctx = canvas.getContext("2d");
@@ -34,7 +59,6 @@ export const ViewportPane: React.FC<Props> = ({
     const h = canvas.height;
     ctx.clearRect(0, 0, w, h);
 
-    // Dark workspace table grid
     ctx.fillStyle = "#0b1120";
     ctx.fillRect(0, 0, w, h);
     ctx.strokeStyle = "#1e293b";
@@ -52,14 +76,12 @@ export const ViewportPane: React.FC<Props> = ({
       ctx.stroke();
     }
 
-    // Project (x in [0.15..0.55], y in [-0.25..0.25]) -> canvas coords
     const toCanvas = (xyz: [number, number, number]): [number, number] => {
       const cx = ((xyz[1] + 0.26) / 0.52) * (w - 80) + 40;
       const cy = h - ((xyz[0] - 0.12) / 0.44) * (h - 70) - 35;
       return [cx, cy];
     };
 
-    // Draw scene objects
     for (const obj of SCENE_OBJECTS) {
       const [ox, oy] = toCanvas(obj.xyz);
       ctx.fillStyle = obj.color;
@@ -72,7 +94,6 @@ export const ViewportPane: React.FC<Props> = ({
       ctx.fillText(obj.label, ox, oy + 28);
     }
 
-    // Draw robotic arm base -> elbow -> end-effector
     const base: [number, number] = [w / 2, h - 18];
     const [ex, ey] = toCanvas(robotState.ee_pos_xyz);
     const elbow: [number, number] = [(base[0] + ex) * 0.5 - 24, (base[1] + ey) * 0.5 + 10];
@@ -86,7 +107,6 @@ export const ViewportPane: React.FC<Props> = ({
     ctx.lineTo(ex, ey);
     ctx.stroke();
 
-    // Base & joints
     ctx.fillStyle = "#64748b";
     ctx.beginPath();
     ctx.arc(base[0], base[1], 10, 0, Math.PI * 2);
@@ -96,7 +116,6 @@ export const ViewportPane: React.FC<Props> = ({
     ctx.arc(elbow[0], elbow[1], 6, 0, Math.PI * 2);
     ctx.fill();
 
-    // End effector + gripper ring
     ctx.fillStyle = robotState.gripper_holding ? "#22c55e" : "#f8fafc";
     ctx.beginPath();
     ctx.arc(ex, ey, 9, 0, Math.PI * 2);
@@ -105,7 +124,6 @@ export const ViewportPane: React.FC<Props> = ({
     ctx.lineWidth = 2;
     ctx.stroke();
 
-    // HUD coordinates
     ctx.fillStyle = "#94a3b8";
     ctx.font = "11px ui-monospace, monospace";
     ctx.textAlign = "left";
@@ -115,7 +133,7 @@ export const ViewportPane: React.FC<Props> = ({
       12,
       20
     );
-  }, [robotState, fsmState]);
+  }, [robotState, fsmState, showCanvas]);
 
   const badgeClass =
     interruptBadge.includes("P0") || interruptBadge.includes("L3")
@@ -126,15 +144,37 @@ export const ViewportPane: React.FC<Props> = ({
       ? "badge info"
       : "badge ok";
 
+  const [px, py, pz] = robotState.ee_pos_xyz;
+  const sourceLabel = showLiveVideo ? "3D LIBERO 720P" : showReplayVideo ? "3D REPLAY MP4" : "2D CANVAS";
+
   return (
     <section className="pane">
       <div className="pane-header">
         <h2>左栏 · 具身视口与语音态</h2>
-        <span className={isLive ? "pill live" : "pill replay"}>{isLive ? "LIVE" : "REPLAY"}</span>
+        <div className="pill-group">
+          <span className="pill source">{sourceLabel}</span>
+          <span className={isLive ? "pill live" : "pill replay"}>{isLive ? "LIVE" : "REPLAY"}</span>
+        </div>
       </div>
 
       <div className="canvas-wrap">
-        <canvas ref={canvasRef} width={440} height={300} />
+        {showLiveVideo && liveFrameUrl && (
+          <div className="video-stage">
+            <img className="video-el" src={liveFrameUrl} alt="Live 3D MuJoCo/LIBERO Viewport" />
+            <div className="video-hud">
+              EE=({px.toFixed(2)}, {py.toFixed(2)}, {pz.toFixed(2)}) · HOLD={robotState.gripper_holding ? "YES" : "NO"} · F={robotState.contact_force_n.toFixed(1)}N
+            </div>
+          </div>
+        )}
+        {showReplayVideo && replayVideoUrl && (
+          <div className="video-stage">
+            <video ref={videoRef} className="video-el" src={replayVideoUrl} playsInline controls />
+            <div className="video-hud">
+              EE=({px.toFixed(2)}, {py.toFixed(2)}, {pz.toFixed(2)}) · HOLD={robotState.gripper_holding ? "YES" : "NO"}
+            </div>
+          </div>
+        )}
+        {showCanvas && <canvas ref={canvasRef} width={440} height={300} />}
       </div>
 
       <div className="status-row">

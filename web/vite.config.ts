@@ -6,6 +6,11 @@ export default defineConfig({
   server: {
     proxy: {
       "/api": "http://127.0.0.1:8000",
+      "/ws/media": {
+        target: "ws://127.0.0.1:8766",
+        ws: true,
+        rewrite: (path) => path.replace(/^\/ws\/media/, ""),
+      },
       "/ws": {
         target: "ws://127.0.0.1:8000",
         ws: true,

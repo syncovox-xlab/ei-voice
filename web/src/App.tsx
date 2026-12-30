@@ -42,8 +42,11 @@ export const App: React.FC = () => {
   const [spans, setSpans] = useState<LatencySpan[]>([]);
   const [lastRepair, setLastRepair] = useState<RepairInjectionPayload | null>(null);
   const [replayPlaying, setReplayPlaying] = useState(false);
+  const [liveFrameUrl, setLiveFrameUrl] = useState<string | null>(null);
+  const [replayVideoUrl, setReplayVideoUrl] = useState<string | null>(null);
 
   const wsRef = useRef<WebSocket | null>(null);
+  const liveFrameUrlRef = useRef<string | null>(null);
   const timersRef = useRef<number[]>([]);
 
   const pushLog = useCallback((tag: string, level: LogEntry["level"], text: string) => {
@@ -123,6 +126,54 @@ export const App: React.FC = () => {
     return () => ws.close();
   }, [mode, handleEnvelope, pushLog]);
 
+  // Separate media plane WS for 720p binary JPEG frames from sim-libero (--media-port 8766)
+  useEffect(() => {
+    if (mode !== "live") {
+      if (liveFrameUrlRef.current) {
+        URL.revokeObjectURL(liveFrameUrlRef.current);
+        liveFrameUrlRef.current = null;
+      }
+      setLiveFrameUrl(null);
+      return;
+    }
+
+    const params = new URLSearchParams(window.location.search);
+    const proto = window.location.protocol === "https:" ? "wss:" : "ws:";
+    const mediaUrl = params.get("media_ws") || `${proto}//${window.location.host}/ws/media`;
+    let active = true;
+    let mws: WebSocket | null = null;
+    let retryTimer: number | null = null;
+
+    const connectMedia = () => {
+      if (!active) return;
+      mws = new WebSocket(mediaUrl);
+      mws.binaryType = "blob";
+      mws.onmessage = (ev) => {
+        if (!(ev.data instanceof Blob)) return;
+        const nextUrl = URL.createObjectURL(ev.data);
+        if (liveFrameUrlRef.current) URL.revokeObjectURL(liveFrameUrlRef.current);
+        liveFrameUrlRef.current = nextUrl;
+        setLiveFrameUrl(nextUrl);
+      };
+      mws.onclose = () => {
+        if (active) retryTimer = window.setTimeout(connectMedia, 3000);
+      };
+      mws.onerror = () => mws?.close();
+    };
+    connectMedia();
+
+    return () => {
+      active = false;
+      if (retryTimer !== null) window.clearTimeout(retryTimer);
+      mws?.close();
+      if (liveFrameUrlRef.current) {
+        URL.revokeObjectURL(liveFrameUrlRef.current);
+        liveFrameUrlRef.current = null;
+      }
+      setLiveFrameUrl(null);
+    };
+  }, [mode]);
+
   const sendControl = (payload: Record<string, unknown>) => {
     if (!wsRef.current || wsRef.current.readyState !== WebSocket.OPEN) return;
     const env = {
@@ -151,6 +202,7 @@ export const App: React.FC = () => {
 
     const resp = await fetch("/replays/hero_b_slip_repair.json");
     const bundle = (await resp.json()) as ReplayBundle;
+    setReplayVideoUrl(bundle.manifest.video_file || null);
     pushLog("REPLAY", "p1", `开始零算力回放：${bundle.manifest.title}`);
 
     const baseMono = bundle.events.length > 0 ? bundle.events[0].ts_mono_ms : 0;
@@ -196,6 +248,9 @@ export const App: React.FC = () => {
           interruptBadge={interruptBadge}
           subtitle={subtitle}
           isLive={mode === "live"}
+          liveFrameUrl={liveFrameUrl}
+          replayVideoUrl={replayVideoUrl}
+          replayPlaying={replayPlaying}
         />
         <ControlPane
           fsmState={fsmState}
