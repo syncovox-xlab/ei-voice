@@ -4,6 +4,7 @@ testpaths = [
     "packages/protocol/tests",
     "packages/core/tests",
     "packages/sim-mock/tests",
+    "packages/sim-libero/tests",
     "tests",
 ]
 addopts = "-ra"

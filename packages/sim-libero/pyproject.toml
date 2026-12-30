@@ -1,0 +1,40 @@
+[build-system]
+requires = ["setuptools>=68.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "ei-sim-libero"
+version = "0.1.0"
+description = "Headless MuJoCo/LIBERO microservice with geometric primitives, SmolVLA adapter slot, trajectory smoother, and fault monitor"
+requires-python = ">=3.11"
+license = { text = "Apache-2.0" }
+dependencies = [
+    "ei-protocol>=0.1.0",
+    "websockets>=13.0",
+]
+
+[project.optional-dependencies]
+libero = [
+    "numpy>=1.26",
+    "pillow>=10.0",
+    "mujoco>=3.1",
+    "robosuite>=1.4",
+    # Install LIBERO from official repo on GPU host:
+    # pip install git+https://github.com/Lifelong-Robot-Learning/LIBERO.git
+]
+smolvla = [
+    # Stage 3: LeRobot SmolVLA (~450M) black-box PolicyAdapter
+    "lerobot>=0.2.0",
+    "torch>=2.3",
+]
+dev = [
+    "pytest>=8.0",
+    "ei-core>=0.1.0",
+]
+
+[project.scripts]
+ei-sim-libero = "ei_sim_libero.service:main"
+
+[tool.setuptools.packages.find]
+where = ["."]
+include = ["ei_sim_libero*"]

@@ -58,7 +58,7 @@ P0 阶段在三栏网页控制台（`React + Vite + TypeScript`）上必须稳�
 | **M1：核心引擎与零 GPU 闭环** | 搭建 Monorepo，实现 `protocol`、`core`（FSM/仲裁/修复/录制）、`sim-mock`、`web`（React+Vite+TS 三栏控制台与静态 Replay） | 可在 `ali_zf` 一键启动并演示 Hero-A/B/C（含 Replay） | **已完成** |
 | **M1.5：工程质量加固与开源基础设施** | WS 容错与安全加固、运行时录制与真实 `LATENCY_SPAN`、前后端 Replay 统一、持物放回物理闭环、一键启动与 GitHub Actions CI | 回归测试全绿 + `scripts/dev.sh` / `docker-compose.yml` + `.github/workflows/ci.yml` | **已完成** |
 | **M2：与 `JEPA-Duplexa-Preview` 联调** | 实现 `JepaDuplexaAdapter`（对接 `/ws/duplex` + TTS `cancel` + `on_ai_turn_end`），兼容 Preview 估算水位与 v2.0 `playback_ack` 精确水位 | 真实语音打断 + 真实 Self-Barge-in 闭环 | 待开始 |
-| **M3：LIBERO GPU 仿真与 VLA 接入** | 部署 `sim-libero`（本机隧道中转，先几何原语、后 SmolVLA），跑通 720p 离屏推流 + 真实物理异常注入 | 单卡 4090 Live 模式 + 高清静态 Replay 包 | 待开始 |
+| **M3：LIBERO GPU 仿真与 VLA 接入** | 部署 `sim-libero`（本机隧道中转，先几何原语、后 SmolVLA），跑通 720p 离屏推流 + 真实物理异常注入 | 单卡 4090 Live 模式 + 高清静态 Replay 包 | **进行中（骨架已就绪）** |
 | **M4：开源发布（转 Public）** | 完善英文/中文 README、架构图、零算力在线 Demo、CI 与安全审计 | 仓库切为 Public 正式发布 `v0.1.0` | 待开始 |
 
 ---
