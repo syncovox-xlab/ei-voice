@@ -44,6 +44,8 @@
             "REPAIR_INJECTION",
             "FSM_TRANSITION",
             "LATENCY_SPAN",
+            "SPEECH_EVENT",
+            "ERROR",
             "HEARTBEAT"
           ],
           "title": "MessageType",
@@ -406,6 +408,7 @@
         "RetractMode": {
           "enum": [
             "AUTO_SAFE",
+            "PUT_DOWN_AND_RELEASE",
             "HOLD_AND_LIFT",
             "RELEASE_FIRST",
             "RETRACT_TO_HOME"
@@ -912,7 +915,7 @@
       "additionalProperties": false,
       "properties": {
         "span_name": {
-          "description": "e.g. asr_to_step, llm_ttft, dispatch_to_body, tts_first_chunk",
+          "description": "e.g. asr_to_step, llm_ttft, cmd_arbitration, p0_to_repair",
           "minLength": 1,
           "title": "Span Name",
           "type": "string"
@@ -923,14 +926,27 @@
           "type": "number"
         },
         "start_mono_ms": {
+          "default": 0.0,
           "minimum": 0.0,
           "title": "Start Mono Ms",
           "type": "number"
         },
         "end_mono_ms": {
+          "default": 0.0,
           "minimum": 0.0,
           "title": "End Mono Ms",
           "type": "number"
+        },
+        "category": {
+          "default": "middleware",
+          "enum": [
+            "voice",
+            "llm",
+            "middleware",
+            "body"
+          ],
+          "title": "Category",
+          "type": "string"
         },
         "turn_id": {
           "anyOf": [
@@ -947,11 +963,86 @@
       },
       "required": [
         "span_name",
-        "duration_ms",
-        "start_mono_ms",
-        "end_mono_ms"
+        "duration_ms"
       ],
       "title": "LatencySpanPayload",
+      "type": "object"
+    },
+    "SpeechEventPayload": {
+      "additionalProperties": false,
+      "description": "Unified transcript / TTS subtitle event recorded into live & replay streams.",
+      "properties": {
+        "speaker": {
+          "default": "ai",
+          "enum": [
+            "user",
+            "ai",
+            "system"
+          ],
+          "title": "Speaker",
+          "type": "string"
+        },
+        "text": {
+          "minLength": 1,
+          "title": "Text",
+          "type": "string"
+        },
+        "is_final": {
+          "default": true,
+          "title": "Is Final",
+          "type": "boolean"
+        },
+        "interrupt_badge": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Interrupt Badge"
+        }
+      },
+      "required": [
+        "text"
+      ],
+      "title": "SpeechEventPayload",
+      "type": "object"
+    },
+    "ErrorPayload": {
+      "additionalProperties": false,
+      "description": "Non-fatal protocol or validation error returned over WebSocket without dropping connection.",
+      "properties": {
+        "code": {
+          "minLength": 1,
+          "title": "Code",
+          "type": "string"
+        },
+        "message": {
+          "minLength": 1,
+          "title": "Message",
+          "type": "string"
+        },
+        "raw_excerpt": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Raw Excerpt"
+        }
+      },
+      "required": [
+        "code",
+        "message"
+      ],
+      "title": "ErrorPayload",
       "type": "object"
     },
     "ReplayManifest": {

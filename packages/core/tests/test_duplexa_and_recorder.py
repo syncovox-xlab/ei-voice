@@ -1,6 +1,7 @@
 from pathlib import Path
 
 from ei_protocol import (
+    MessageType,
     BodyEventCode,
     DuplexaStepPayload,
     FsmState,
@@ -98,4 +99,4 @@ def test_session_recorder_and_replay_loader(tmp_path: Path) -> None:
     manifest, events = load_replay(tmp_path / "demo_hero_a")
     assert manifest.session_id == "demo_hero_a"
     assert manifest.llm_model == "qwen-max"
-    assert len(events) == 2
+    assert {e.type for e in events} == {MessageType.FSM_TRANSITION, MessageType.LATENCY_SPAN, MessageType.CONTROL_COMMAND}

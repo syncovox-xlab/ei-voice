@@ -112,8 +112,8 @@ $$\text{L3 (人工急停)} > \text{P0 (本体安全异常)} > \text{L2 (人工�
 为避免开源 VLA 在半空 OOD 姿态下抽搐，同时防止持物硬回退导致洒水/碰撞：
 - `AUTO_SAFE`（默认）：
   - 若 `gripper_holding == false`：平滑减速截断剩余 Chunk → 回退至安全高位（Home Pose）→ 热替换新指令；
-  - 若 `gripper_holding == true`：先平滑减速原地抬升/安全放下当前物体，再回退并切换目标。
-- `HOLD_AND_LIFT` / `RELEASE_FIRST` / `RETRACT_TO_HOME`：供上层按具体任务显式覆盖。
+  - 若 `gripper_holding == true`：默认执行 `PUT_DOWN_AND_RELEASE`（先平滑降至桌面安全位松爪放回物体，再抬升回高位切换新目标，防止真实物理引擎中半空松爪摔落触发二次滑脱）。
+- `PUT_DOWN_AND_RELEASE` / `HOLD_AND_LIFT` / `RELEASE_FIRST` / `RETRACT_TO_HOME`：供上层按具体任务显式覆盖。
 
 ---
 

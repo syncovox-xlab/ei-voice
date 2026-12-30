@@ -32,7 +32,14 @@ from .envelope import (
     parse_envelope,
 )
 from .repair import RepairInjectionPayload, TtsAbortInfo, TtsEmotionOverride
-from .replay import FsmTransitionPayload, HeartbeatPayload, LatencySpanPayload, ReplayManifest
+from .replay import (
+    ErrorPayload,
+    FsmTransitionPayload,
+    HeartbeatPayload,
+    LatencySpanPayload,
+    ReplayManifest,
+    SpeechEventPayload,
+)
 
 __all__ = [
     "PROTOCOL_VERSION",
@@ -47,6 +54,7 @@ __all__ = [
     "DuplexaEmotion",
     "DuplexaStepPayload",
     "EnvelopeMeta",
+    "ErrorPayload",
     "EventPriority",
     "ExternalInterruptFrame",
     "FaultInjectSpec",
@@ -65,6 +73,7 @@ __all__ = [
     "RetractMode",
     "RobotStateSnapshot",
     "SourcePath",
+    "SpeechEventPayload",
     "SupportedFeatures",
     "TaskSpec",
     "ToolDefinition",

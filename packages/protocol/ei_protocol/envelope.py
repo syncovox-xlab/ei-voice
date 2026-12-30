@@ -12,7 +12,13 @@ from .capabilities import CapabilitiesSyncPayload
 from .control import ControlCommandPayload
 from .enums import MessageType
 from .repair import RepairInjectionPayload
-from .replay import FsmTransitionPayload, HeartbeatPayload, LatencySpanPayload
+from .replay import (
+    ErrorPayload,
+    FsmTransitionPayload,
+    HeartbeatPayload,
+    LatencySpanPayload,
+    SpeechEventPayload,
+)
 
 PROTOCOL_VERSION = "0.1.0"
 
@@ -23,6 +29,8 @@ PayloadModel = (
     | RepairInjectionPayload
     | FsmTransitionPayload
     | LatencySpanPayload
+    | SpeechEventPayload
+    | ErrorPayload
     | HeartbeatPayload
 )
 
@@ -33,6 +41,8 @@ _PAYLOAD_TYPE_MAP: dict[MessageType, type[BaseModel]] = {
     MessageType.REPAIR_INJECTION: RepairInjectionPayload,
     MessageType.FSM_TRANSITION: FsmTransitionPayload,
     MessageType.LATENCY_SPAN: LatencySpanPayload,
+    MessageType.SPEECH_EVENT: SpeechEventPayload,
+    MessageType.ERROR: ErrorPayload,
     MessageType.HEARTBEAT: HeartbeatPayload,
 }
 
@@ -82,19 +92,23 @@ class MessageEnvelope(BaseModel):
         seq: int = 0,
         turn_id: str | None = None,
         meta: EnvelopeMeta | None = None,
+        ts_mono_ms: float | None = None,
     ) -> MessageEnvelope:
         expected_cls = _PAYLOAD_TYPE_MAP[msg_type]
         if not isinstance(payload, expected_cls):
             raise TypeError(f"Expected {expected_cls.__name__} for {msg_type}, got {type(payload).__name__}")
-        return cls(
-            sender=sender,
-            type=msg_type,
-            command_epoch=command_epoch,
-            seq=seq,
-            turn_id=turn_id,
-            meta=meta,
-            payload=payload.model_dump(mode="json"),
-        )
+        kwargs: dict[str, Any] = {
+            "sender": sender,
+            "type": msg_type,
+            "command_epoch": command_epoch,
+            "seq": seq,
+            "turn_id": turn_id,
+            "meta": meta,
+            "payload": payload.model_dump(mode="json"),
+        }
+        if ts_mono_ms is not None:
+            kwargs["ts_mono_ms"] = ts_mono_ms
+        return cls(**kwargs)
 
 
 def parse_envelope(raw: str | bytes | dict[str, Any]) -> tuple[MessageEnvelope, PayloadModel]:

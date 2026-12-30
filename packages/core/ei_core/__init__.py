@@ -3,9 +3,9 @@ from .config import CoreConfig
 from .duplexa_adapter import JepaDuplexaAdapter
 from .fsm import EmbodiedFSM, FsmSnapshot
 from .modulation import ModulationMapper
-from .recorder import SessionRecorder, load_replay
+from .recorder import SessionRecorder, export_replay_bundle, load_replay, load_replay_bundle_json
 from .repair import ActiveSpeechState, RepairEngine
-from .server import CoreHub, create_app, default_capabilities
+from .server import CoreHub, StartRecordingRequest, create_app, default_capabilities
 
 __all__ = [
     "PRIORITY_RANK",
@@ -20,7 +20,10 @@ __all__ = [
     "ModulationMapper",
     "RepairEngine",
     "SessionRecorder",
+    "StartRecordingRequest",
     "create_app",
     "default_capabilities",
+    "export_replay_bundle",
     "load_replay",
+    "load_replay_bundle_json",
 ]

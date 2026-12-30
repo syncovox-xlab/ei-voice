@@ -56,6 +56,7 @@ P0 阶段在三栏网页控制台（`React + Vite + TypeScript`）上必须稳�
 | :--- | :--- | :--- | :--- |
 | **M0：方案与协议冻结** | 完成架构边界、通信协议、`JEPA-Duplexa-Preview` 映射、边界条件与路线图定稿 | `docs/00-roadmap.md`、`docs/01-architecture.md`、`docs/02-protocol.md` | **已完成** |
 | **M1：核心引擎与零 GPU 闭环** | 搭建 Monorepo，实现 `protocol`、`core`（FSM/仲裁/修复/录制）、`sim-mock`、`web`（React+Vite+TS 三栏控制台与静态 Replay） | 可在 `ali_zf` 一键启动并演示 Hero-A/B/C（含 Replay） | **已完成** |
+| **M1.5：工程质量加固与开源基础设施** | WS 容错与安全加固、运行时录制与真实 `LATENCY_SPAN`、前后端 Replay 统一、持物放回物理闭环、一键启动与 GitHub Actions CI | 回归测试全绿 + `scripts/dev.sh` / `docker-compose.yml` + `.github/workflows/ci.yml` | **已完成** |
 | **M2：与 `JEPA-Duplexa-Preview` 联调** | 实现 `JepaDuplexaAdapter`（对接 `/ws/duplex` + TTS `cancel` + `on_ai_turn_end`），兼容 Preview 估算水位与 v2.0 `playback_ack` 精确水位 | 真实语音打断 + 真实 Self-Barge-in 闭环 | 待开始 |
 | **M3：LIBERO GPU 仿真与 VLA 接入** | 部署 `sim-libero`（本机隧道中转，先几何原语、后 SmolVLA），跑通 720p 离屏推流 + 真实物理异常注入 | 单卡 4090 Live 模式 + 高清静态 Replay 包 | 待开始 |
 | **M4：开源发布（转 Public）** | 完善英文/中文 README、架构图、零算力在线 Demo、CI 与安全审计 | 仓库切为 Public 正式发布 `v0.1.0` | 待开始 |
@@ -72,5 +73,8 @@ P0 阶段在三栏网页控制台（`React + Vite + TypeScript`）上必须稳�
 
 - [x] **开源协议**：锁定 **`Apache-2.0`**（与 `JEPA-Duplexa-Preview` 开源代码层、MuJoCo、LeRobot / SmolVLA 100% 兼容；本仓库仅包含中间件、仿真适配器与前端代码，不分发任何第三方非商业权重或数据集）。
 
-### 剩余待决项（Open Questions）
-- 无（M0 设计阶段已全部收敛，可进入 M1 实现阶段）。
+### M2 `JEPA-Duplexa-Preview` 联调待确认清单（待语音仓库与模型开放后核对修改）
+- [ ] **80ms `asr_partial` 累加语义与快通道 L3 急停规则**：核对 `step()` 在 `barge_in` / `reply` 期间 `asr_partial` 与 `text_delta` 的刷新/清空时机，确认否定词排除（如“别停下”）与同轮防重入窗口。
+- [ ] **80ms `emotion` / `paralinguistic` 输出分布与节流参数**：核对真实模型输出的置信度分布与抖动频率，确认基于 `base_speed_scale` 的映射曲线、死区阈值（deadband）与节流周期（如 300ms）。
+- [ ] **Preview 模式 `spoken_so_far` 估算 vs v2.0 `playback_ack`**：核对 `--tts-ws-url` 下 PCM 帧下发速率或前端播放水位回传方式，校准无 `NativeCursor` 时的时间轴字级截断精度。
+- [ ] **双仓连接拓扑与 `external_interrupt` 控制帧**：确认采用「`ei-core` 主动连 `/ws/duplex`」还是「语音侧连 `ei-core` `/ws/voice`」，并在语音主仓确认 `external_interrupt` 控制帧与 `on_ai_turn_end(..., was_interrupted=True)` 的联动实现。

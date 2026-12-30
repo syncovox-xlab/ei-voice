@@ -4,13 +4,16 @@ import { ViewportPane } from "./components/ViewportPane";
 import { WaterfallPane } from "./components/WaterfallPane";
 import type {
   BodyEventPayload,
+  ErrorPayload,
   FsmState,
   FsmTransitionPayload,
   LatencySpan,
+  LatencySpanPayload,
   MessageEnvelope,
   RepairInjectionPayload,
   ReplayBundle,
   RobotStateSnapshot,
+  SpeechEventPayload,
 } from "./types/protocol";
 
 const INITIAL_ROBOT: RobotStateSnapshot = {
@@ -71,17 +74,27 @@ export const App: React.FC = () => {
         setInterruptBadge(`P0 · Self-Barge-in (${p.trigger_code})`);
         setSubtitle(`🤖 [安抚修复] ${p.default_prompt_hint}`);
         pushLog("REPAIR", "p0", `TTS 已截断: "${p.tts_abort.spoken_so_far}" -> 切换 ${p.tts_emotion_override.style}`);
+      } else if (env.type === "LATENCY_SPAN") {
+        const p = env.payload as unknown as LatencySpanPayload;
+        setSpans((prev) => [{ ...p, id: env.msg_id }, ...prev.slice(0, 11)]);
+      } else if (env.type === "SPEECH_EVENT") {
+        const p = env.payload as unknown as SpeechEventPayload;
+        const prefix = p.speaker === "user" ? "🧑 " : p.speaker === "ai" ? "🤖 " : "ℹ️ ";
+        setSubtitle(`${prefix}"${p.text}"`);
+        if (p.interrupt_badge) setInterruptBadge(p.interrupt_badge);
       } else if (env.type === "CONTROL_COMMAND") {
         const action = String(env.payload.action ?? "");
         const lvl = String(env.payload.interrupt_level ?? "");
         if (lvl) setInterruptBadge(`${lvl} · ${action}`);
         pushLog(`CMD:${action}`, "cmd", JSON.stringify(env.payload.task ?? env.payload.modulation ?? env.payload.fault_inject ?? action));
+      } else if (env.type === "ERROR") {
+        const p = env.payload as unknown as ErrorPayload;
+        pushLog(`ERR:${p.code}`, "p0", p.message);
       }
     },
     [pushLog]
   );
 
-  // Live WebSocket connection
   useEffect(() => {
     if (mode !== "live") {
       wsRef.current?.close();
@@ -112,7 +125,6 @@ export const App: React.FC = () => {
 
   const sendControl = (payload: Record<string, unknown>) => {
     if (!wsRef.current || wsRef.current.readyState !== WebSocket.OPEN) return;
-    const t0 = performance.now();
     const env = {
       protocol_version: "0.1.0",
       msg_id: crypto.randomUUID(),
@@ -120,15 +132,11 @@ export const App: React.FC = () => {
       command_epoch: commandEpoch,
       sender: "console_ui",
       type: "CONTROL_COMMAND",
-      ts_mono_ms: t0,
+      ts_mono_ms: performance.now(),
       ts_wall_ms: Date.now(),
       payload,
     };
     wsRef.current.send(JSON.stringify(env));
-    setSpans((prev) => [
-      { id: env.msg_id, span_name: `console->core (${String(payload.action)})`, duration_ms: 8.5, category: "middleware" },
-      ...prev.slice(0, 11),
-    ]);
   };
 
   const playStaticReplay = async () => {
@@ -145,17 +153,14 @@ export const App: React.FC = () => {
     const bundle = (await resp.json()) as ReplayBundle;
     pushLog("REPLAY", "p1", `开始零算力回放：${bundle.manifest.title}`);
 
+    const baseMono = bundle.events.length > 0 ? bundle.events[0].ts_mono_ms : 0;
     let maxOffset = 0;
-    for (const item of bundle.events) {
-      maxOffset = Math.max(maxOffset, item.offset_ms);
+    for (const env of bundle.events) {
+      const offsetMs = Math.max(0, Math.round(env.ts_mono_ms - baseMono));
+      maxOffset = Math.max(maxOffset, offsetMs);
       const id = window.setTimeout(() => {
-        handleEnvelope(item.envelope);
-        if (item.subtitle) setSubtitle(item.subtitle);
-        if (item.interrupt_badge) setInterruptBadge(item.interrupt_badge);
-        if (item.latency_span) {
-          setSpans((prev) => [item.latency_span!, ...prev.slice(0, 11)]);
-        }
-      }, item.offset_ms);
+        handleEnvelope(env);
+      }, offsetMs);
       timersRef.current.push(id);
     }
     const endId = window.setTimeout(() => setReplayPlaying(false), maxOffset + 300);

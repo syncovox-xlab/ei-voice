@@ -3,7 +3,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Protocol
 
-from ei_protocol import TaskSpec
+from ei_protocol import RetractMode, TaskSpec
 
 Vec3 = tuple[float, float, float]
 
@@ -42,6 +42,7 @@ class ScriptedKinematicPolicy:
 
     HOME_POSE: Vec3 = (0.25, 0.0, 0.35)
     HANDOVER_POSE: Vec3 = (0.48, 0.0, 0.32)
+    TABLE_SAFE_Z: float = 0.10
 
     def _resolve_target(self, task: TaskSpec, scene_objects: dict[str, Vec3]) -> Vec3:
         if task.target_hint and task.target_hint in scene_objects:
@@ -50,7 +51,6 @@ class ScriptedKinematicPolicy:
         for name, pos in scene_objects.items():
             if name.replace("_", " ") in instr or name in instr:
                 return pos
-        # Fallback to first object or default table center
         return next(iter(scene_objects.values()), (0.40, 0.0, 0.12))
 
     def generate_chunk(
@@ -71,18 +71,14 @@ class ScriptedKinematicPolicy:
         n_handover = max(4, chunk_len - n_reach - n_grasp - n_lift)
 
         waypoints: list[Waypoint] = []
-        # 1. REACHING: current -> above_target -> target
         for i in range(1, n_reach + 1):
             frac = i / n_reach
             pos = _lerp3(current_ee, above_target, frac * 2.0) if frac < 0.5 else _lerp3(above_target, target, (frac - 0.5) * 2.0)
             waypoints.append(Waypoint(ee_pos_xyz=pos, phase="REACHING", gripper_closed=False))
-        # 2. GRASPING: close gripper at target
         for _ in range(n_grasp):
             waypoints.append(Waypoint(ee_pos_xyz=target, phase="GRASPING", gripper_closed=True))
-        # 3. LIFTING: target -> lifted
         for i in range(1, n_lift + 1):
             waypoints.append(Waypoint(ee_pos_xyz=_lerp3(target, lifted, i / n_lift), phase="LIFTING", gripper_closed=True))
-        # 4. HANDING_OVER: lifted -> handover pose
         for i in range(1, n_handover + 1):
             waypoints.append(
                 Waypoint(
@@ -97,16 +93,38 @@ class ScriptedKinematicPolicy:
         self,
         *,
         current_ee: Vec3,
-        hold_and_lift: bool,
+        retract_mode: RetractMode,
+        gripper_holding: bool,
         retract_height_m: float = 0.15,
-        steps: int = 8,
+        steps: int = 9,
     ) -> list[Waypoint]:
-        if hold_and_lift:
+        effective_mode = retract_mode
+        if effective_mode == RetractMode.AUTO_SAFE:
+            effective_mode = RetractMode.PUT_DOWN_AND_RELEASE if gripper_holding else RetractMode.RETRACT_TO_HOME
+
+        if effective_mode in (RetractMode.PUT_DOWN_AND_RELEASE, RetractMode.RELEASE_FIRST) and gripper_holding:
+            place_pose: Vec3 = (current_ee[0], current_ee[1], self.TABLE_SAFE_Z)
+            n_down = max(3, steps // 3)
+            n_up = max(3, steps - n_down - 2)
+            wps: list[Waypoint] = []
+            # 1. Lower held object gently to safe table height
+            for i in range(1, n_down + 1):
+                wps.append(Waypoint(ee_pos_xyz=_lerp3(current_ee, place_pose, i / n_down), phase="PUTTING_DOWN", gripper_closed=True))
+            # 2. Release gripper on table (zero mid-air drop!)
+            for _ in range(2):
+                wps.append(Waypoint(ee_pos_xyz=place_pose, phase="RELEASING", gripper_closed=False))
+            # 3. Retract empty gripper back to HOME_POSE
+            for i in range(1, n_up + 1):
+                wps.append(Waypoint(ee_pos_xyz=_lerp3(place_pose, self.HOME_POSE, i / n_up), phase="RETRACTING", gripper_closed=False))
+            return wps
+
+        if effective_mode == RetractMode.HOLD_AND_LIFT and gripper_holding:
             safe_pose: Vec3 = (current_ee[0], current_ee[1], min(0.45, current_ee[2] + retract_height_m))
             return [
                 Waypoint(ee_pos_xyz=_lerp3(current_ee, safe_pose, i / steps), phase="RETRACTING", gripper_closed=True)
                 for i in range(1, steps + 1)
             ]
+
         return [
             Waypoint(ee_pos_xyz=_lerp3(current_ee, self.HOME_POSE, i / steps), phase="RETRACTING", gripper_closed=False)
             for i in range(1, steps + 1)

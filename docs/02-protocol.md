@@ -86,6 +86,14 @@
 | **`JEPA-Duplexa-Preview`（当前）** | `SERVER_TOKEN_ESTIMATE` | 基于 `ai_token` 已发文本前缀 + 播放耗时估算（或浏览器侧已播音频帧估算） |
 | **`x2-infer` / v2.0（演进目标）** | `CLIENT_PLAYER_EXACT` | 前端 200ms 周期回传 `playback_ack (played_audio_ms + rtt_ms)` + `NativeCursor` 精确字级截断 |
 
+### 3.4 M2 联调待确认事项（待 `JEPA-Duplexa-Preview` 仓库与模型开放后对齐）
+
+当前 `JepaDuplexaAdapter` 保持 M1 基线接口不变，以下与真实模型流式行为耦合的细节留待 M2 开放仓库与权重后实测确认：
+1. **`asr_partial` 累加与快通道急停防误触**：需结合真实 `step()` 切轮（`reset_session`）时机，补充否定语义排除（避免“别停下”误触发 `L3`）与同轮单次触发锁。
+2. **高频情感帧节流与基准速度锚定**：80ms 步进下需锚定任务 `base_speed_scale`（避免对已衰减速度重复插值）并设定死区与节流窗口。
+3. **`spoken_so_far` 估算校准**：在 Preview 尚未接入 `playback_ack` 时，需结合 TTS PCM 采样率/时长或客户端播放进度校准半句截断位置。
+4. **`/ws/duplex` 扩展帧最终对齐**：确认 `external_interrupt` 上行控制帧字段及同进程 SDK 调用模式。
+
 ---
 
 ## 4. 会话握手与动态能力同步（`CAPABILITIES_SYNC`）

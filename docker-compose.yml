@@ -1,0 +1,26 @@
+services:
+  ei-core:
+    build:
+      context: .
+      dockerfile: Dockerfile.backend
+    ports:
+      - "8000:8000"
+    environment:
+      - EI_REPLAYS_DIR=/tmp/ei_replays
+
+  sim-mock:
+    build:
+      context: .
+      dockerfile: Dockerfile.backend
+    depends_on:
+      - ei-core
+    command: ["ei-sim-mock", "--core-ws-url", "ws://ei-core:8000/ws/body"]
+
+  web:
+    build:
+      context: ./web
+      dockerfile: Dockerfile
+    depends_on:
+      - ei-core
+    ports:
+      - "5173:5173"

@@ -5,12 +5,14 @@ from dataclasses import dataclass, field
 from ei_protocol import (
     BodyEventCode,
     BodyEventPayload,
+    ComplianceLevel,
     ControlAction,
     ControlCommandPayload,
     EnvelopeMeta,
     EventPriority,
     FsmState,
     InterruptLevel,
+    LatencySpanPayload,
     MessageEnvelope,
     MessageType,
     MotionModulation,
@@ -27,8 +29,6 @@ from .config import CoreConfig
 from .fsm import EmbodiedFSM
 from .repair import ActiveSpeechState, RepairEngine
 
-# Deterministic Dual-Source Priority Rank (higher number = higher priority):
-# L3 > P0 > L2 > L1 > P1 > L0
 PRIORITY_RANK: dict[str, int] = {
     InterruptLevel.L3.value: 60,
     EventPriority.P0.value: 50,
@@ -52,16 +52,7 @@ class ArbitrationResult:
 
 
 class DualSourceArbiter:
-    """Single-threaded deterministic arbiter bridging Voice Brain (L0-L3) and Body (P0-P2).
-
-    Enforces all 6 defensive rules from docs/02-protocol.md:
-    1. Monotonic `command_epoch` fencing (stale body events dropped)
-    2. Exact/estimated TTS watermark propagation for Self-Barge-in
-    3. P0 cooldown & REPAIRING/ESTOP re-entrancy suppression
-    4. Deterministic priority ordering: L3 > P0 > L2 > L1 > P1 > L0
-    5. Holding-aware L2 safe retract policy
-    6. Clean event/telemetry emission for recorder & 3-pane console
-    """
+    """Single-threaded deterministic arbiter bridging Voice Brain (L0-L3) and Body (P0-P2)."""
 
     def __init__(
         self,
@@ -75,7 +66,13 @@ class DualSourceArbiter:
         self.repair_engine = repair_engine or RepairEngine()
         self._sender = sender
         self._last_p0_mono_ms: dict[BodyEventCode, float] = {}
+        self._base_speed_scale: float = 1.0
         self._current_speed_scale: float = 1.0
+        self._current_compliance: ComplianceLevel = ComplianceLevel.NORMAL
+
+    @property
+    def base_speed_scale(self) -> float:
+        return self._base_speed_scale
 
     @property
     def current_speed_scale(self) -> float:
@@ -99,6 +96,29 @@ class DualSourceArbiter:
             meta=meta,
         )
 
+    def _latency_env(
+        self,
+        span_name: str,
+        start_ms: float,
+        end_ms: float,
+        *,
+        category: str = "middleware",
+        turn_id: str | None = None,
+    ) -> MessageEnvelope:
+        dur = round(max(0.0, end_ms - start_ms), 3)
+        return self._wrap(
+            MessageType.LATENCY_SPAN,
+            LatencySpanPayload(
+                span_name=span_name,
+                duration_ms=dur,
+                start_mono_ms=start_ms,
+                end_mono_ms=end_ms,
+                category=category,  # type: ignore[arg-type]
+                turn_id=turn_id,
+            ),
+            turn_id=turn_id,
+        )
+
     def handle_user_command(
         self,
         *,
@@ -110,12 +130,17 @@ class DualSourceArbiter:
         turn_id: str | None = None,
         meta: EnvelopeMeta | None = None,
     ) -> ArbitrationResult:
-        # L0: Backchannel / small talk -> never interrupt robot
+        t0 = now_mono_ms()
+
         if interrupt_level == InterruptLevel.L0:
             return ArbitrationResult(accepted=True, reason="L0 backchannel ignored for motion")
 
-        # L3: Highest priority emergency stop -> always accepted, bypasses everything
         if interrupt_level == InterruptLevel.L3:
+            if self.fsm.state == FsmState.ESTOP:
+                return ArbitrationResult(
+                    accepted=False,
+                    reason="Already locked in ESTOP (duplicate L3 suppressed)",
+                )
             self.fsm.bump_epoch()
             self.fsm.set_tasks(active=None, pending=None, reset_retries=True)
             res = ArbitrationResult(accepted=True, reason="L3 ESTOP dispatched")
@@ -129,16 +154,16 @@ class DualSourceArbiter:
                 reason=reason or "User L3 emergency stop",
             )
             res.to_body.append(self._wrap(MessageType.CONTROL_COMMAND, cmd, turn_id=turn_id, meta=meta))
+            t1 = now_mono_ms()
+            res.telemetry.append(self._latency_env("L3 ESTOP 仲裁下发", t0, t1, turn_id=turn_id))
             return res
 
-        # ESTOP lock check: L1/L2 cannot override ESTOP without explicit RESUME
         if self.fsm.state == FsmState.ESTOP:
             return ArbitrationResult(
                 accepted=False,
                 reason="Rejected: FSM is locked in ESTOP (explicit RESUME required)",
             )
 
-        # L1: Live modulation (only meaningful when PLANNING or EXECUTING)
         if interrupt_level == InterruptLevel.L1:
             if modulation is None:
                 return ArbitrationResult(accepted=False, reason="L1 requires modulation payload")
@@ -147,7 +172,17 @@ class DualSourceArbiter:
                     accepted=False,
                     reason=f"L1 modulation ignored in state={self.fsm.state.value}",
                 )
+            if (
+                abs(modulation.speed_scale - self._current_speed_scale) < 0.02
+                and modulation.compliance == self._current_compliance
+                and not modulation.delta_hint
+            ):
+                return ArbitrationResult(
+                    accepted=False,
+                    reason="L1 modulation suppressed within deadband (<0.02x)",
+                )
             self._current_speed_scale = modulation.speed_scale
+            self._current_compliance = modulation.compliance
             cmd = ControlCommandPayload(
                 action=ControlAction.TASK_MODULATE,
                 interrupt_level=InterruptLevel.L1,
@@ -157,15 +192,22 @@ class DualSourceArbiter:
             )
             res = ArbitrationResult(accepted=True, reason="L1 TASK_MODULATE dispatched")
             res.to_body.append(self._wrap(MessageType.CONTROL_COMMAND, cmd, turn_id=turn_id, meta=meta))
+            t1 = now_mono_ms()
+            res.telemetry.append(self._latency_env("L1 动作调制仲裁", t0, t1, turn_id=turn_id))
             return res
 
-        # L2: Start task (if IDLE/REPAIRING/PAUSED) or preempt active task (if PLANNING/EXECUTING/RETRACTING)
         if interrupt_level == InterruptLevel.L2:
             if task is None:
                 return ArbitrationResult(accepted=False, reason="L2 requires task payload")
             self.fsm.bump_epoch()
             if modulation is not None:
+                self._base_speed_scale = modulation.speed_scale
                 self._current_speed_scale = modulation.speed_scale
+                self._current_compliance = modulation.compliance
+            else:
+                self._base_speed_scale = 1.0
+                self._current_speed_scale = 1.0
+                self._current_compliance = ComplianceLevel.NORMAL
 
             res = ArbitrationResult(accepted=True, reason="L2 task accepted")
             if self.fsm.state in (FsmState.IDLE, FsmState.REPAIRING, FsmState.PAUSED):
@@ -182,11 +224,12 @@ class DualSourceArbiter:
                     reason=reason,
                 )
                 res.to_body.append(self._wrap(MessageType.CONTROL_COMMAND, cmd, turn_id=turn_id, meta=meta))
+                t1 = now_mono_ms()
+                res.telemetry.append(self._latency_env("L2 任务启动仲裁", t0, t1, turn_id=turn_id))
                 return res
 
-            # Currently busy (PLANNING / EXECUTING / RETRACTING): safe retract then replan
             retract_mode = (
-                RetractMode.HOLD_AND_LIFT if self.fsm.gripper_holding else RetractMode.RETRACT_TO_HOME
+                RetractMode.PUT_DOWN_AND_RELEASE if self.fsm.gripper_holding else RetractMode.RETRACT_TO_HOME
             )
             self.fsm.set_tasks(active=self.fsm.active_task, pending=task, reset_retries=True)
             tr = self.fsm.transition(
@@ -209,6 +252,8 @@ class DualSourceArbiter:
                 reason=reason,
             )
             res.to_body.append(self._wrap(MessageType.CONTROL_COMMAND, cmd, turn_id=turn_id, meta=meta))
+            t1 = now_mono_ms()
+            res.telemetry.append(self._latency_env("L2 抢占回退仲裁", t0, t1, turn_id=turn_id))
             return res
 
         return ArbitrationResult(accepted=False, reason=f"Unhandled interrupt_level={interrupt_level}")
@@ -224,6 +269,9 @@ class DualSourceArbiter:
             return ArbitrationResult(accepted=False, reason=f"Cannot RESUME from state={self.fsm.state.value}")
         self.fsm.bump_epoch()
         self.fsm.set_tasks(active=None, pending=None, reset_retries=True)
+        self._base_speed_scale = 1.0
+        self._current_speed_scale = 1.0
+        self._current_compliance = ComplianceLevel.NORMAL
         res = ArbitrationResult(accepted=True, reason="FSM resumed to IDLE")
         tr = self.fsm.transition(FsmState.IDLE, reason=reason, turn_id=turn_id)
         if tr:
@@ -240,11 +288,11 @@ class DualSourceArbiter:
         speech: ActiveSpeechState | None = None,
         now_ms: float | None = None,
     ) -> ArbitrationResult:
-        # Rule 1: Stale epoch fencing (always allow SAFETY_LIMIT/COLLISION even if epoch lagged?
-        # Per docs/02-protocol.md: non-ESTOP stale events are dropped; safety limits still trigger ESTOP)
+        t0 = now_mono_ms()
+
         if envelope.command_epoch != self.fsm.command_epoch:
             if event.priority == EventPriority.P0 and not event.recoverable:
-                pass  # Unrecoverable safety fault cannot be ignored even on epoch race
+                pass
             else:
                 return ArbitrationResult(
                     accepted=False,
@@ -254,10 +302,8 @@ class DualSourceArbiter:
                     ),
                 )
 
-        # Update holding state from latest physical snapshot
         self.fsm.gripper_holding = event.robot_state.gripper_holding
 
-        # P2: Background snapshot -> transition PLANNING->EXECUTING if chunk active, else telemetry only
         if event.priority == EventPriority.P2:
             res = ArbitrationResult(accepted=True, reason="P2 snapshot recorded")
             if self.fsm.state == FsmState.PLANNING and event.robot_state.chunk_total > 0:
@@ -271,9 +317,18 @@ class DualSourceArbiter:
                     res.telemetry.append(tr)
             return res
 
-        # P1: Milestone events
         if event.priority == EventPriority.P1:
             res = ArbitrationResult(accepted=True, reason=f"P1 {event.code.value} processed")
+            if event.metrics.detect_latency_ms > 0:
+                res.telemetry.append(
+                    self._latency_env(
+                        f"本体检测 ({event.code.value})",
+                        t0 - event.metrics.detect_latency_ms,
+                        t0,
+                        category="body",
+                        turn_id=envelope.turn_id,
+                    )
+                )
             if event.code == BodyEventCode.RETRACT_DONE and self.fsm.state == FsmState.RETRACTING:
                 next_task = self.fsm.pending_task
                 if next_task is not None:
@@ -302,10 +357,14 @@ class DualSourceArbiter:
                     res.telemetry.append(tr)
             return res
 
-        # P0: Critical physical fault -> Self-Barge-in + Recovery Policy
-        current_ms = now_ms if now_ms is not None else now_mono_ms()
+        current_ms = now_ms if now_ms is not None else t0
 
-        # Rule 3: Suppress duplicate P0 storms and re-entrant Self-Barge-in during REPAIRING / ESTOP
+        if self.fsm.state == FsmState.IDLE and event.recoverable:
+            return ArbitrationResult(
+                accepted=False,
+                reason=f"Ignored recoverable P0 {event.code.value} while FSM is IDLE",
+            )
+
         if self.fsm.state in (FsmState.REPAIRING, FsmState.ESTOP):
             return ArbitrationResult(
                 accepted=False,
@@ -320,7 +379,6 @@ class DualSourceArbiter:
             )
         self._last_p0_mono_ms[event.code] = current_ms
 
-        # Determine recovery policy
         if not event.recoverable:
             recovery = RecoveryAction.ESTOP_LOCK
         else:
@@ -329,6 +387,17 @@ class DualSourceArbiter:
                 recovery = RecoveryAction.HOVER_WAIT_CONFIRM
 
         res = ArbitrationResult(accepted=True, reason=f"P0 {event.code.value} -> {recovery.value}")
+
+        if event.metrics.detect_latency_ms > 0:
+            res.telemetry.append(
+                self._latency_env(
+                    f"P0 物理检测 ({event.code.value})",
+                    t0 - event.metrics.detect_latency_ms,
+                    t0,
+                    category="body",
+                    turn_id=envelope.turn_id,
+                )
+            )
 
         if recovery == RecoveryAction.ESTOP_LOCK:
             self.fsm.bump_epoch()
@@ -381,7 +450,6 @@ class DualSourceArbiter:
             if tr:
                 res.telemetry.append(tr)
 
-        # Build model-agnostic Self-Barge-in REPAIR_INJECTION for Voice Brain
         repair_payload = self.repair_engine.build_repair(
             event=event,
             recovery_action=recovery,
@@ -390,4 +458,6 @@ class DualSourceArbiter:
         res.to_voice.append(
             self._wrap(MessageType.REPAIR_INJECTION, repair_payload, turn_id=envelope.turn_id)
         )
+        t1 = now_mono_ms()
+        res.telemetry.append(self._latency_env("P0 -> REPAIR_INJECTION 组装", t0, t1, turn_id=envelope.turn_id))
         return res

@@ -5,184 +5,365 @@
     "scenario": "Hero-B",
     "body_backend": "sim-mock",
     "llm_provider": "qwen",
-    "llm_model": "qwen-max"
+    "llm_model": "qwen-max",
+    "created_at_iso": "2026-12-29T12:25:38.480773+00:00",
+    "duration_ms": 12634472569.586,
+    "events_file": "events.jsonl",
+    "video_file": null,
+    "audio_file": null
   },
   "events": [
     {
-      "offset_ms": 200,
-      "subtitle": "🧑 \"帮我拿一下红色水杯\"",
-      "interrupt_badge": "L2 · TASK_START",
-      "latency_span": { "id": "s1", "span_name": "duplex_step (ASR)", "duration_ms": 18.4, "category": "voice" },
-      "envelope": {
-        "protocol_version": "0.1.0",
-        "msg_id": "rep-1",
-        "seq": 1,
-        "command_epoch": 1,
-        "sender": "ei_core",
-        "type": "FSM_TRANSITION",
-        "ts_mono_ms": 200,
-        "ts_wall_ms": 1798526600000,
-        "payload": { "from_state": "IDLE", "to_state": "PLANNING", "reason": "Start task red_cup" }
+      "protocol_version": "0.1.0",
+      "msg_id": "6f250c04-23cc-4a6a-a9c1-110e4347b1ac",
+      "seq": 1,
+      "command_epoch": 1,
+      "turn_id": null,
+      "sender": "voice_brain",
+      "type": "SPEECH_EVENT",
+      "ts_mono_ms": 200.0,
+      "ts_wall_ms": 1798547138481,
+      "meta": null,
+      "payload": {
+        "speaker": "user",
+        "text": "帮我拿一下红色水杯",
+        "is_final": true,
+        "interrupt_badge": "L2 · TASK_START"
       }
     },
     {
-      "offset_ms": 800,
-      "subtitle": "🤖 \"好的，我这就去帮您拿红色水杯。\"",
-      "latency_span": { "id": "s2", "span_name": "LLM TTFT -> TTS 首包", "duration_ms": 162.0, "category": "llm" },
-      "envelope": {
-        "protocol_version": "0.1.0",
-        "msg_id": "rep-2",
-        "seq": 2,
-        "command_epoch": 1,
-        "sender": "ei_core",
-        "type": "FSM_TRANSITION",
-        "ts_mono_ms": 800,
-        "ts_wall_ms": 1798526600600,
-        "payload": { "from_state": "PLANNING", "to_state": "EXECUTING", "reason": "First Action Chunk active" }
+      "protocol_version": "0.1.0",
+      "msg_id": "f3fd51bc-b289-49c4-93f3-307dded7663d",
+      "seq": 2,
+      "command_epoch": 1,
+      "turn_id": null,
+      "sender": "voice_brain",
+      "type": "LATENCY_SPAN",
+      "ts_mono_ms": 210.0,
+      "ts_wall_ms": 1798547138481,
+      "meta": null,
+      "payload": {
+        "span_name": "duplex_step (ASR)",
+        "duration_ms": 18.4,
+        "start_mono_ms": 181.6,
+        "end_mono_ms": 200.0,
+        "category": "voice",
+        "turn_id": null
       }
     },
     {
-      "offset_ms": 1400,
-      "envelope": {
-        "protocol_version": "0.1.0",
-        "msg_id": "rep-3",
-        "seq": 3,
-        "command_epoch": 1,
-        "sender": "sim-mock",
-        "type": "BODY_EVENT",
-        "ts_mono_ms": 1400,
-        "ts_wall_ms": 1798526601200,
-        "payload": {
-          "event_id": "evt_reach",
-          "priority": "P2",
-          "code": "PROGRESS_SNAPSHOT",
-          "recoverable": true,
-          "injected": false,
-          "human_readable": "执行中：REACHING (10/32)",
-          "metrics": { "sim_step": 10, "detect_latency_ms": 5.0 },
-          "robot_state": {
-            "fsm_phase": "REACHING",
-            "chunk_index": 10,
-            "chunk_total": 32,
-            "gripper_holding": false,
-            "ee_pos_xyz": [0.38, -0.11, 0.22],
-            "contact_force_n": 0.0,
-            "speed_scale": 1.0
-          }
+      "protocol_version": "0.1.0",
+      "msg_id": "7c30d426-f27b-480a-96a0-bf56e9d20775",
+      "seq": 3,
+      "command_epoch": 1,
+      "turn_id": null,
+      "sender": "ei_core",
+      "type": "FSM_TRANSITION",
+      "ts_mono_ms": 220.0,
+      "ts_wall_ms": 1798547138481,
+      "meta": null,
+      "payload": {
+        "from_state": "IDLE",
+        "to_state": "PLANNING",
+        "reason": "Start task red_cup",
+        "trigger_msg_id": null
+      }
+    },
+    {
+      "protocol_version": "0.1.0",
+      "msg_id": "1290f5db-5d68-46eb-bcd5-2a83d4d05885",
+      "seq": 4,
+      "command_epoch": 1,
+      "turn_id": null,
+      "sender": "voice_brain",
+      "type": "SPEECH_EVENT",
+      "ts_mono_ms": 800.0,
+      "ts_wall_ms": 1798547138482,
+      "meta": null,
+      "payload": {
+        "speaker": "ai",
+        "text": "好的，我这就去帮您拿红色水杯。",
+        "is_final": true,
+        "interrupt_badge": null
+      }
+    },
+    {
+      "protocol_version": "0.1.0",
+      "msg_id": "ac8b4577-b4eb-4d7c-bbc8-ce17ac7ccaf4",
+      "seq": 5,
+      "command_epoch": 1,
+      "turn_id": null,
+      "sender": "voice_brain",
+      "type": "LATENCY_SPAN",
+      "ts_mono_ms": 810.0,
+      "ts_wall_ms": 1798547138482,
+      "meta": null,
+      "payload": {
+        "span_name": "LLM TTFT -> TTS 首包",
+        "duration_ms": 162.0,
+        "start_mono_ms": 638.0,
+        "end_mono_ms": 800.0,
+        "category": "llm",
+        "turn_id": null
+      }
+    },
+    {
+      "protocol_version": "0.1.0",
+      "msg_id": "9866a7de-1864-4fb2-bdc9-6a7a84052611",
+      "seq": 6,
+      "command_epoch": 1,
+      "turn_id": null,
+      "sender": "ei_core",
+      "type": "FSM_TRANSITION",
+      "ts_mono_ms": 820.0,
+      "ts_wall_ms": 1798547138482,
+      "meta": null,
+      "payload": {
+        "from_state": "PLANNING",
+        "to_state": "EXECUTING",
+        "reason": "First Action Chunk active",
+        "trigger_msg_id": null
+      }
+    },
+    {
+      "protocol_version": "0.1.0",
+      "msg_id": "320dae74-8fdd-4036-9b16-b3b4b4c01c58",
+      "seq": 7,
+      "command_epoch": 1,
+      "turn_id": null,
+      "sender": "sim-mock",
+      "type": "BODY_EVENT",
+      "ts_mono_ms": 1400.0,
+      "ts_wall_ms": 1798547138482,
+      "meta": null,
+      "payload": {
+        "event_id": "evt_reach",
+        "priority": "P2",
+        "code": "PROGRESS_SNAPSHOT",
+        "task_id": null,
+        "recoverable": true,
+        "injected": false,
+        "robot_state": {
+          "fsm_phase": "REACHING",
+          "chunk_index": 10,
+          "chunk_total": 32,
+          "gripper_holding": false,
+          "ee_pos_xyz": [
+            0.38,
+            -0.11,
+            0.22
+          ],
+          "contact_force_n": 0.0,
+          "speed_scale": 1.0
+        },
+        "human_readable": "执行中：REACHING (10/32)",
+        "metrics": {
+          "sim_step": 10,
+          "detect_latency_ms": 5.0
         }
       }
     },
     {
-      "offset_ms": 2200,
-      "subtitle": "🤖 \"好的，我现在把红色水杯稳稳——\"（播报中…）",
-      "latency_span": { "id": "s3", "span_name": "sim-mock grasp", "duration_ms": 48.0, "category": "body" },
-      "envelope": {
-        "protocol_version": "0.1.0",
-        "msg_id": "rep-4",
-        "seq": 4,
-        "command_epoch": 1,
-        "sender": "sim-mock",
-        "type": "BODY_EVENT",
-        "ts_mono_ms": 2200,
-        "ts_wall_ms": 1798526602000,
-        "payload": {
-          "event_id": "evt_grasp",
-          "priority": "P1",
-          "code": "GRASP_SUCCESS",
-          "recoverable": true,
-          "injected": false,
-          "human_readable": "已稳妥抓取红色水杯，开始抬升。",
-          "metrics": { "sim_step": 16, "detect_latency_ms": 11.2 },
-          "robot_state": {
-            "fsm_phase": "LIFTING",
-            "chunk_index": 16,
-            "chunk_total": 32,
-            "gripper_holding": true,
-            "ee_pos_xyz": [0.42, -0.14, 0.21],
-            "contact_force_n": 2.4,
-            "speed_scale": 1.0
-          }
+      "protocol_version": "0.1.0",
+      "msg_id": "ab5df0f1-901d-4656-9276-eee4f968df58",
+      "seq": 8,
+      "command_epoch": 1,
+      "turn_id": null,
+      "sender": "voice_brain",
+      "type": "SPEECH_EVENT",
+      "ts_mono_ms": 2150.0,
+      "ts_wall_ms": 1798547138482,
+      "meta": null,
+      "payload": {
+        "speaker": "ai",
+        "text": "好的，我现在把红色水杯稳稳……",
+        "is_final": false,
+        "interrupt_badge": null
+      }
+    },
+    {
+      "protocol_version": "0.1.0",
+      "msg_id": "6298a40d-d505-4d93-9adc-c3467cac943a",
+      "seq": 9,
+      "command_epoch": 1,
+      "turn_id": null,
+      "sender": "sim-mock",
+      "type": "BODY_EVENT",
+      "ts_mono_ms": 2200.0,
+      "ts_wall_ms": 1798547138482,
+      "meta": null,
+      "payload": {
+        "event_id": "evt_grasp",
+        "priority": "P1",
+        "code": "GRASP_SUCCESS",
+        "task_id": null,
+        "recoverable": true,
+        "injected": false,
+        "robot_state": {
+          "fsm_phase": "LIFTING",
+          "chunk_index": 16,
+          "chunk_total": 32,
+          "gripper_holding": true,
+          "ee_pos_xyz": [
+            0.42,
+            -0.14,
+            0.21
+          ],
+          "contact_force_n": 2.4,
+          "speed_scale": 1.0
+        },
+        "human_readable": "已稳妥抓取红色水杯，开始抬升。",
+        "metrics": {
+          "sim_step": 16,
+          "detect_latency_ms": 11.2
         }
       }
     },
     {
-      "offset_ms": 3100,
-      "interrupt_badge": "P0 · Self-Barge-in (OBJECT_SLIP)",
-      "latency_span": { "id": "s4", "span_name": "P0 detect -> TTS cancel", "duration_ms": 22.6, "category": "middleware" },
-      "envelope": {
-        "protocol_version": "0.1.0",
-        "msg_id": "rep-5",
-        "seq": 5,
-        "command_epoch": 1,
-        "sender": "sim-mock",
-        "type": "BODY_EVENT",
-        "ts_mono_ms": 3100,
-        "ts_wall_ms": 1798526602900,
-        "payload": {
-          "event_id": "evt_slip_01",
-          "priority": "P0",
-          "code": "OBJECT_SLIP",
-          "recoverable": true,
-          "injected": true,
-          "human_readable": "红色水杯在抬起过程中从夹爪滑脱，机械臂已安全悬停。",
-          "metrics": { "sim_step": 20, "detect_latency_ms": 14.2 },
-          "robot_state": {
-            "fsm_phase": "HOVER_AFTER_SLIP",
-            "chunk_index": 20,
-            "chunk_total": 32,
-            "gripper_holding": false,
-            "ee_pos_xyz": [0.42, -0.14, 0.25],
-            "contact_force_n": 0.4,
-            "speed_scale": 1.0
-          }
+      "protocol_version": "0.1.0",
+      "msg_id": "1524c722-dc5a-4fbb-a5d3-65a58f4cca1a",
+      "seq": 10,
+      "command_epoch": 1,
+      "turn_id": null,
+      "sender": "ei_core",
+      "type": "LATENCY_SPAN",
+      "ts_mono_ms": 2210.0,
+      "ts_wall_ms": 1798547138482,
+      "meta": null,
+      "payload": {
+        "span_name": "本体检测 (GRASP_SUCCESS)",
+        "duration_ms": 11.2,
+        "start_mono_ms": 2188.8,
+        "end_mono_ms": 2200.0,
+        "category": "body",
+        "turn_id": null
+      }
+    },
+    {
+      "protocol_version": "0.1.0",
+      "msg_id": "4325957d-54ae-4aea-8e80-a8fd15f848f2",
+      "seq": 11,
+      "command_epoch": 1,
+      "turn_id": null,
+      "sender": "sim-mock",
+      "type": "BODY_EVENT",
+      "ts_mono_ms": 3100.0,
+      "ts_wall_ms": 1798547138482,
+      "meta": null,
+      "payload": {
+        "event_id": "evt_slip_01",
+        "priority": "P0",
+        "code": "OBJECT_SLIP",
+        "task_id": null,
+        "recoverable": true,
+        "injected": true,
+        "robot_state": {
+          "fsm_phase": "HOVER_AFTER_SLIP",
+          "chunk_index": 20,
+          "chunk_total": 32,
+          "gripper_holding": false,
+          "ee_pos_xyz": [
+            0.42,
+            -0.14,
+            0.25
+          ],
+          "contact_force_n": 0.4,
+          "speed_scale": 1.0
+        },
+        "human_readable": "红色水杯在抬起过程中从夹爪滑脱，机械臂已安全悬停。",
+        "metrics": {
+          "sim_step": 20,
+          "detect_latency_ms": 14.2
         }
       }
     },
     {
-      "offset_ms": 3200,
-      "envelope": {
-        "protocol_version": "0.1.0",
-        "msg_id": "rep-6",
-        "seq": 6,
-        "command_epoch": 1,
-        "sender": "ei_core",
-        "type": "FSM_TRANSITION",
-        "ts_mono_ms": 3200,
-        "ts_wall_ms": 1798526603000,
-        "payload": { "from_state": "EXECUTING", "to_state": "REPAIRING", "reason": "P0 OBJECT_SLIP hover & wait confirm" }
+      "protocol_version": "0.1.0",
+      "msg_id": "d65981d6-9a62-4ed6-85a3-2ebd1f922c54",
+      "seq": 12,
+      "command_epoch": 1,
+      "turn_id": null,
+      "sender": "ei_core",
+      "type": "LATENCY_SPAN",
+      "ts_mono_ms": 3110.0,
+      "ts_wall_ms": 1798547138483,
+      "meta": null,
+      "payload": {
+        "span_name": "P0 物理检测 (OBJECT_SLIP)",
+        "duration_ms": 14.2,
+        "start_mono_ms": 3085.8,
+        "end_mono_ms": 3100.0,
+        "category": "body",
+        "turn_id": null
       }
     },
     {
-      "offset_ms": 3350,
-      "latency_span": { "id": "s5", "span_name": "REPAIR_INJECTION -> 安抚回复", "duration_ms": 185.0, "category": "llm" },
-      "envelope": {
-        "protocol_version": "0.1.0",
-        "msg_id": "rep-7",
-        "seq": 7,
-        "command_epoch": 1,
-        "sender": "ei_core",
-        "type": "REPAIR_INJECTION",
-        "ts_mono_ms": 3350,
-        "ts_wall_ms": 1798526603150,
-        "payload": {
-          "trigger_event_id": "evt_slip_01",
-          "trigger_code": "OBJECT_SLIP",
-          "recoverable": true,
-          "recovery_action_taken": "HOVER_WAIT_CONFIRM",
-          "tts_abort": {
-            "planned_text": "好的，我现在把红色水杯稳稳地递给您。",
-            "spoken_so_far": "好的，我现在把红色水杯稳稳——",
-            "unspoken_text": "地递给您。",
-            "spoken_watermark_ms": 1180,
-            "watermark_source": "CLIENT_PLAYER_EXACT"
-          },
-          "tts_emotion_override": {
-            "style": "gentle_reassuring",
-            "speech_rate": 0.92,
-            "urgency": "immediate"
-          },
-          "default_prompt_hint": "哎呀不好意思，水杯刚才滑了一下，我已经把机械臂安全停稳了，马上重新稳妥帮您拿好，可以吗？"
-        }
+      "protocol_version": "0.1.0",
+      "msg_id": "28d84eb7-a839-4181-9644-b0ee24689c8b",
+      "seq": 13,
+      "command_epoch": 1,
+      "turn_id": null,
+      "sender": "ei_core",
+      "type": "FSM_TRANSITION",
+      "ts_mono_ms": 3150.0,
+      "ts_wall_ms": 1798547138483,
+      "meta": null,
+      "payload": {
+        "from_state": "EXECUTING",
+        "to_state": "REPAIRING",
+        "reason": "P0 OBJECT_SLIP hover & wait confirm",
+        "trigger_msg_id": null
+      }
+    },
+    {
+      "protocol_version": "0.1.0",
+      "msg_id": "c5e5de61-8af8-41e4-8926-656e7f233022",
+      "seq": 14,
+      "command_epoch": 1,
+      "turn_id": null,
+      "sender": "ei_core",
+      "type": "LATENCY_SPAN",
+      "ts_mono_ms": 3160.0,
+      "ts_wall_ms": 1798547138483,
+      "meta": null,
+      "payload": {
+        "span_name": "P0 -> REPAIR_INJECTION 组装",
+        "duration_ms": 0.8,
+        "start_mono_ms": 3150.0,
+        "end_mono_ms": 3150.8,
+        "category": "middleware",
+        "turn_id": null
+      }
+    },
+    {
+      "protocol_version": "0.1.0",
+      "msg_id": "3820c67f-6daa-41ab-a59b-ee90c997e01d",
+      "seq": 15,
+      "command_epoch": 1,
+      "turn_id": null,
+      "sender": "ei_core",
+      "type": "REPAIR_INJECTION",
+      "ts_mono_ms": 3300.0,
+      "ts_wall_ms": 1798547138483,
+      "meta": null,
+      "payload": {
+        "trigger_event_id": "evt_slip_01",
+        "trigger_code": "OBJECT_SLIP",
+        "recoverable": true,
+        "recovery_action_taken": "HOVER_WAIT_CONFIRM",
+        "tts_abort": {
+          "planned_text": "好的，我现在把红色水杯稳稳地递给您。",
+          "spoken_so_far": "好的，我现在把红色水杯稳稳——",
+          "unspoken_text": "地递给您。",
+          "spoken_watermark_ms": 1180,
+          "watermark_source": "CLIENT_PLAYER_EXACT"
+        },
+        "tts_emotion_override": {
+          "style": "gentle_reassuring",
+          "speech_rate": 0.92,
+          "urgency": "immediate"
+        },
+        "default_prompt_hint": "哎呀不好意思，水杯刚才滑了一下，我已经把机械臂安全停稳了，马上重新稳妥帮您拿好，可以吗？"
       }
     }
   ]

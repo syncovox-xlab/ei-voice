@@ -183,14 +183,12 @@ class MockArmEngine:
             self._retracting = True
             self._pending_task = cmd.task
             retract_mode = cmd.preempt_policy.retract_mode if cmd.preempt_policy else RetractMode.AUTO_SAFE
-            hold_and_lift = retract_mode == RetractMode.HOLD_AND_LIFT or (
-                retract_mode == RetractMode.AUTO_SAFE and self.gripper_holding
-            )
             retract_h = cmd.preempt_policy.retract_height_m if cmd.preempt_policy else 0.15
             if isinstance(self._policy, ScriptedKinematicPolicy):
                 self._chunk = self._policy.generate_retract_chunk(
                     current_ee=self.ee_pos_xyz,
-                    hold_and_lift=hold_and_lift,
+                    retract_mode=retract_mode,
+                    gripper_holding=self.gripper_holding,
                     retract_height_m=retract_h,
                 )
             else:
@@ -292,7 +290,7 @@ class MockArmEngine:
         if self._chunk_cursor >= len(self._chunk):
             if self._retracting:
                 self._retracting = False
-                self.gripper_holding = False
+                self.gripper_holding = wp.gripper_closed
                 events.append(
                     self._emit_event(
                         priority=EventPriority.P1,

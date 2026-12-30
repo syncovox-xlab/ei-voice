@@ -1,5 +1,8 @@
 # ei-voice
 
+[![CI](https://github.com/syncovox-xlab/ei-voice/actions/workflows/ci.yml/badge.svg)](https://github.com/syncovox-xlab/ei-voice/actions/workflows/ci.yml)
+[![License](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](LICENSE)
+
 **面向具身智能的全双工语音-动作异步交互中间件（Full-Duplex Embodied Interaction Middleware）**
 
 > 本项目为 `syncovox-xlab` 旗下开源中间件，与独立开源全双工语音主仓 `JEPA-Duplexa-Preview` 协同工作，重点聚焦康养陪护、医疗（言语/认知）康复与儿童教育陪伴等近距高频人机交互场景。
@@ -11,39 +14,43 @@
 - **物理异常自打断（Self-Barge-in）与语言修复**：底层发生滑脱、碰撞、抓空等 `P0` 异常时，毫秒级掐断当前 TTS、按已播报水位（`spoken_so_far`）刷新语音跨轮记忆，并向可插拔 LLM 注入结构化修复事实，切换温柔安抚语气。
 - **情感/副语言动作调制**：不重训 VLA，将情绪/副语言信号直接映射为速度系数（`speed_scale`）与柔顺度参数。
 - **黑盒 `PolicyAdapter` 三阶段渐进**：零 GPU `sim-mock` → `sim-libero`（几何原语）→ `sim-libero`（SmolVLA / 可选 OpenVLA-OFT）。
-- **三栏可视化控制台与零算力 Replay**：支持 Live 实时控制、手动故障注入、端到端延迟瀑布图，以及离线静态回放。
+- **三栏可视化控制台与零算力 Replay**：支持 Live 实时控制、手动故障注入、真实端到端延迟瀑布图，以及前后端 100% 同构的离线静态回放。
 
 ## QuickStart（零 GPU 本地体验）
 
-### 1. 安装 Python 包并运行全套测试
+### 方式 A：单条命令一键启动（推荐）
 
 ```bash
+# 自动初始化 Python 虚拟环境并同时拉起 ei-core + sim-mock + web 控制台
+./scripts/dev.sh
+```
+
+或者使用 **Docker Compose** 一键启动：
+
+```bash
+docker compose up --build
+```
+
+### 方式 B：分步手动启动与运行测试
+
+```bash
+# 1. 安装依赖并运行全套测试与协议一致性检查
 python3 -m venv .venv && source .venv/bin/activate
 pip install -e "packages/protocol[dev]" -e "packages/core[dev]" -e "packages/sim-mock[dev]"
-pytest -v packages/protocol/tests packages/core/tests packages/sim-mock/tests
-```
+ei-export-schema -o docs/protocol.schema.json --check
+pytest -v
 
-### 2. 启动核心中间件与零 GPU 仿真微服务
-
-```bash
-# 终端 1：启动 ei-core 控制面网关（默认端口 8000）
+# 2. 启动核心中间件（端口 8000）与 20Hz 零 GPU 仿真微服务
 uvicorn ei_core.server:create_app --factory --host 0.0.0.0 --port 8000
-
-# 终端 2：启动零 GPU 20Hz 运动学仿真微服务
 ei-sim-mock --core-ws-url ws://127.0.0.1:8000/ws/body
-```
 
-### 3. 启动三栏网页控制台（React + Vite + TypeScript）
-
-```bash
-cd web
-npm install
-npm run dev
+# 3. 启动三栏网页控制台（端口 5173）
+cd web && npm install && npm run dev
 ```
 
 打开浏览器访问 `http://localhost:5173`：
 - **零算力 Replay 模式**：无需启动后端，直接点击 **「▶ 播放 Hero-B 滑脱自打断回放」** 体验完整事件流与延迟瀑布图。
-- **Live WS 模式**：切换到 Live 模式，点击中栏按钮即可实时测试 **Hero-A（L2 中途改目标）**、**Hero-B（P0 模拟滑脱自打断）**、**Hero-C（L1 实时减速）** 与 **L3 急停**。
+- **Live WS 模式**：切换到 Live 模式，点击中栏按钮即可实时测试 **Hero-A（L2 中途改目标，含持物安全放回桌面）**、**Hero-B（P0 模拟滑脱自打断）**、**Hero-C（L1 实时减速）** 与 **L3 急停**。
 
 ## 设计文档
 

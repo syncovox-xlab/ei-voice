@@ -1,0 +1,9 @@
+[tool.pytest.ini_options]
+minversion = "8.0"
+testpaths = [
+    "packages/protocol/tests",
+    "packages/core/tests",
+    "packages/sim-mock/tests",
+    "tests",
+]
+addopts = "-ra"

@@ -5,6 +5,8 @@ export type MessageType =
   | "REPAIR_INJECTION"
   | "FSM_TRANSITION"
   | "LATENCY_SPAN"
+  | "SPEECH_EVENT"
+  | "ERROR"
   | "HEARTBEAT";
 
 export type FsmState =
@@ -68,13 +70,33 @@ export interface FsmTransitionPayload {
   from_state: FsmState;
   to_state: FsmState;
   reason: string;
+  trigger_msg_id?: string | null;
 }
 
-export interface LatencySpan {
-  id: string;
+export interface LatencySpanPayload {
   span_name: string;
   duration_ms: number;
+  start_mono_ms: number;
+  end_mono_ms: number;
   category: "voice" | "llm" | "middleware" | "body";
+  turn_id?: string | null;
+}
+
+export interface LatencySpan extends LatencySpanPayload {
+  id: string;
+}
+
+export interface SpeechEventPayload {
+  speaker: "user" | "ai" | "system";
+  text: string;
+  is_final: boolean;
+  interrupt_badge?: string | null;
+}
+
+export interface ErrorPayload {
+  code: string;
+  message: string;
+  raw_excerpt?: string | null;
 }
 
 export interface MessageEnvelope<T = Record<string, unknown>> {
@@ -94,20 +116,22 @@ export interface MessageEnvelope<T = Record<string, unknown>> {
   payload: T;
 }
 
+export interface ReplayManifest {
+  session_id: string;
+  title: string;
+  scenario: string;
+  body_backend: string;
+  llm_provider?: string | null;
+  llm_model?: string | null;
+  created_at_iso: string;
+  duration_ms: number;
+  events_file: string;
+  video_file?: string | null;
+  audio_file?: string | null;
+}
+
+/** Unified Replay Bundle identical to `GET /api/replays/{session_id}` & `export_replay_bundle()` */
 export interface ReplayBundle {
-  manifest: {
-    session_id: string;
-    title: string;
-    scenario: string;
-    body_backend: string;
-    llm_provider?: string;
-    llm_model?: string;
-  };
-  events: Array<{
-    offset_ms: number;
-    envelope: MessageEnvelope;
-    subtitle?: string;
-    interrupt_badge?: string;
-    latency_span?: LatencySpan;
-  }>;
+  manifest: ReplayManifest;
+  events: MessageEnvelope[];
 }
